@@ -34,6 +34,22 @@ nb::object fluence_from_dose(nb::object energy_MeV, nb::object particle, nb::obj
     long material_no = variant_cast<long>(vec[3]);
     long stopping_power_source_no = variant_cast<long>(vec[4]);
 
+    if (energy < 0.0) {
+      throw std::invalid_argument(
+          "energy_MeV must be greater than or equal to 0.");
+    }
+
+    if (D_Gy < 0.0) {
+      throw std::invalid_argument(
+          "dose must be greater than or equal to 0.");
+    }
+
+    if (stopping_power_source_no < 0 ||
+        stopping_power_source_no > 3) {
+      throw std::invalid_argument(
+          "stopping_power_source must be between 0 and 3.");
+    }
+
     return AT_fluence_cm2_from_dose_Gy_single(AT_E_MeV_u_from_E_MeV(energy, particle_no), particle_no, D_Gy,
                                               material_no, stopping_power_source_no);
   };

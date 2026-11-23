@@ -26,6 +26,10 @@ nb::object energy_from_gamma(nb::object gamma, const nb::object particle, const 
     const double gamma_vc = variant_cast<double>(vec[0]);
     const long particle_no = static_cast<long>(variant_cast<int>(vec[1]));
 
+    if (gamma_vc < 1.0) {
+      throw std::invalid_argument(
+          "gamma must be greater than or equal to 1.");
+    }
 
     return AT_E_MeV_from_E_MeV_u(AT_E_from_gamma_single(gamma_vc), particle_no);
   };
