@@ -25,6 +25,11 @@ nb::object momentum_from_energy(nb::object energy_MeV, const nb::object particle
     const double energy_MeV = variant_cast<double>(vec[0]);
     const long particle_no = static_cast<long>(variant_cast<int>(vec[1]));
 
+    if (energy_MeV < 0.0) {
+      throw std::invalid_argument(
+          "energy_MeV must be greater than or equal to 0.");
+    }
+    
     const double energy_MeV_u = AT_E_MeV_u_from_E_MeV(energy_MeV, particle_no);
 
     return AT_momentum_from_E_MeV_c_u_single(energy_MeV_u);

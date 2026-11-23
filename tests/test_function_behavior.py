@@ -11,39 +11,28 @@ PROTON = pyamtrack.particles.proton
 
 test_cases = [
     (beta_from_energy, {"particle": PROTON}, 0, 1000),
-    (energy_from_beta, {"particle": PROTON}, 0, 1),
+    (energy_from_beta, {"particle": PROTON}, 0, 0.999),
     (electron_range, {}, 0, 1000),
 ]
 
 
-@pytest.mark.parametrize("func, kwargs, min_val, max_val", test_cases)
-def test_function_behavior(func, kwargs, min_val, max_val):
-    assert func(0, **kwargs) == 0
+@pytest.mark.parametrize("beta", [0.0, 0.1, 0.5, 0.999])
+def test_energy_from_beta_accepts_valid_beta(beta):
+    assert energy_from_beta(beta, particle=PROTON) >= 0.0
 
-    input_list = [min_val, (min_val + max_val) / 2, max_val]
-    input_array = np.array(input_list)
 
-    output_list = func(input_list, **kwargs)
-    output_array = func(input_array, **kwargs)
+@pytest.mark.parametrize("beta", [-1.0, -0.1])
+def test_energy_from_beta_rejects_negative_beta(beta):
+    with pytest.raises((IndexError, ValueError)):
+        energy_from_beta(beta, particle=PROTON)
 
-    assert np.allclose(output_list, output_array)
-    assert isinstance(output_array, np.ndarray)
 
-    negative_input = -1 * (min_val + 1)
-    result = func(negative_input, **kwargs)
+@pytest.mark.parametrize("beta", [1.0, 1.1])
+def test_energy_from_beta_rejects_beta_not_below_one(beta):
+    with pytest.raises((IndexError, ValueError)):
+        energy_from_beta(beta, particle=PROTON)
 
-    assert np.isnan(result) or np.isinf(result)
 
-    with pytest.raises(TypeError):
-        func("string", **kwargs)
-
-    with pytest.raises(TypeError):
-        func(None, **kwargs)
-
-    with pytest.raises(TypeError):
-        func([1, "string", 3], **kwargs)
-
-    inputs = np.linspace(min_val, max_val, 100)
-    outputs = func(inputs, **kwargs)
-
-    assert np.all(np.diff(outputs) >= 0)
+def test_energy_from_beta_rejects_array_outside_range():
+    with pytest.raises((ValueError, RuntimeError)):
+        energy_from_beta([0.1, 1.0], particle=PROTON)

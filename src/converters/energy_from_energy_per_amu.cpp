@@ -25,6 +25,11 @@ nb::object energy_from_energy_per_amu(nb::object energy_MeV_u, nb::object partic
     double MeV_u = variant_cast<double>(vec[0]);
     long particle_no = variant_cast<long>(vec[1]);
 
+    if (MeV_u < 0.0) {
+      throw std::invalid_argument(
+          "energy_MeV_u must be greater than or equal to 0.");
+    }
+
     return AT_E_MeV_from_E_MeV_u(MeV_u, particle_no);
   };
 
