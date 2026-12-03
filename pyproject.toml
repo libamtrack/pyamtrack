@@ -1,5 +1,5 @@
 [build-system]
-requires = ["scikit-build-core>=1.0.3", "nanobind", "setuptools_scm>=8"]
+requires = ["scikit-build-core>=1.0.3", "nanobind", "setuptools_scm>=10.2.3"]
 build-backend = "scikit_build_core.build"
 
 [project]
@@ -65,3 +65,4 @@ before-all = "sudo env MACOSX_DEPLOYMENT_TARGET=11.0 ./scripts/build_gsl.sh"
 
 [tool.cibuildwheel.windows]
 before-all = "powershell.exe -ExecutionPolicy Bypass -File scripts/build_gsl.ps1"
+repair-wheel-command = ""
