@@ -202,6 +202,9 @@ nb::object evaluate_stopping_power(const nb::object& energy_MeV, const nb::objec
                                    const nb::object& material, const nb::object& source, bool cartesian_product,
                                    bool allow_bethe_fallback, bool full_output,
                                    StoppingPowerFunction stopping_power_function) {
+  if (!validate_vectorized_argument(energy_MeV, validate_numeric_scalar, true)) {
+    throw nb::type_error("energy_MeV must be a number, list, or NumPy array of numbers");
+  }
   if (!validate_vectorized_argument(particle, validate_particle_scalar, true)) {
     throw nb::type_error("particle must be an Ion, list, or NumPy array of Ions");
   }

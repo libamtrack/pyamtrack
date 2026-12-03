@@ -32,6 +32,12 @@ def test_stopping_power_rejects_integer_particle_arguments(function):
         function(100.0, particle=PROTON_NO)
 
 
+@pytest.mark.parametrize("function", [pyamtrack.stopping.mass_stopping_power, pyamtrack.stopping.stopping_power])
+def test_stopping_power_rejects_non_numeric_energy(function):
+    with pytest.raises(TypeError, match="energy_MeV must be a number"):
+        function("100.0", particle=PROTON)
+
+
 def test_mass_and_linear_stopping_power_have_expected_units():
     material = pyamtrack.materials.water_liquid
     mass_value = pyamtrack.stopping.mass_stopping_power(100.0, particle=PROTON, material=material, source="pstar")

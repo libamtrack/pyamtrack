@@ -72,10 +72,11 @@ inline bool validate_vectorized_argument(
   if (nb::isinstance<nb::list>(argument)) {
     auto list_values = nb::cast<nb::list>(argument);
 
-    if (list_values.size() == 0) return false;
+    if (list_values.size() == 0) return true;
     
     for(size_t i=0; i<list_values.size(); i++) {
-      if (!validate_scalar(list_values[i])) return false;
+      nb::object item = nb::cast(list_values[i]);
+      if (!validate_vectorized_argument(item, validate_scalar, check_all_values)) return false;
     }
     return true;
   }
@@ -86,11 +87,13 @@ inline bool validate_vectorized_argument(
 
     if (array.ndim() == 0) return validate_scalar(values);
 
-    if (array.ndim() != 1) return false;
+    if (array.size() == 0) return true;
+
+    if (array.ndim() != 1) {
+      return validate_vectorized_argument(values, validate_scalar, true);
+    }
 
     auto array_values = nb::cast<nb::list>(values);
-
-    if (array_values.size() == 0) return false;
 
     // Numpy array can only have elements of the same type. 
     // The exception is ndarray of type object. Such ndarray can have elements of different types
