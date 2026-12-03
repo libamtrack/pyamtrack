@@ -10,6 +10,7 @@
 
 #include "../wrapper/cartesian_product.h"
 #include "../wrapper/multi_argument.h"
+#include "../wrapper/utils.h"
 
 extern "C" {
 #include "AT_StoppingPower.h"
@@ -23,6 +24,35 @@ extern PSTAR_data_struct PSTAR_data;
 using StoppingPowerFunction = double (*)(const long, const double, const long, const long);
 
 namespace {
+
+bool validate_stopping_power_source_scalar(const nb::object& source) {
+  if (PyBool_Check(source.ptr())) {
+    throw nb::type_error("source must be an integer, string, or StoppingPowerSource (not bool)");
+  }
+
+  parse_stopping_power_source(source);
+  return true;
+}
+
+nb::object parse_stopping_power_source_argument(const nb::object& source) {
+  if (nb::isinstance<nb::list>(source)) {
+    nb::list values = nb::cast<nb::list>(source);
+    nb::list parsed_values;
+    for (size_t i = 0; i < values.size(); ++i) {
+      parsed_values.append(parse_stopping_power_source_argument(values[i]));
+    }
+    return parsed_values;
+  }
+
+  if (nb::isinstance<nb::ndarray<>>(source)) {
+    if (check_int_dtype(source)) {
+      return source;
+    }
+    return parse_stopping_power_source_argument(source.attr("tolist")());
+  }
+
+  return nb::cast(parse_stopping_power_source(source));
+}
 
 struct StoppingPowerEnergyBounds {
   double minimum;
@@ -211,15 +241,17 @@ nb::object evaluate_stopping_power(const nb::object& energy_MeV, const nb::objec
   if (!validate_vectorized_argument(material, validate_material_scalar, true)) {
     throw nb::type_error("material must be an int, a Material, or a list / NumPy array of either");
   }
+  if (!validate_vectorized_argument(source, validate_stopping_power_source_scalar, true)) {
+    throw nb::type_error("source must be an integer, string, or StoppingPowerSource, or a sequence of them");
+  }
 
-  const long requested_source = parse_stopping_power_source(source);
   std::vector<long> resolved_sources;
 
   std::vector<nb::object> arguments_vector;
   arguments_vector.push_back(energy_MeV);
   arguments_vector.push_back(parse_particle_argument(particle));
   arguments_vector.push_back(parse_material_argument(material));
-  arguments_vector.push_back(nb::cast(requested_source));
+  arguments_vector.push_back(parse_stopping_power_source_argument(source));
 
   MultiargumentFunc scalar_function =
       std::bind(stopping_power_scalar, allow_bethe_fallback, full_output, stopping_power_function,
