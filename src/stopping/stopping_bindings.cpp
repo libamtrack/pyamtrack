@@ -92,7 +92,7 @@ NB_MODULE(stopping, m) {
             Any material ID returned by pyamtrack.materials.get_ids(), or a
             pyamtrack.materials.Material object. Boolean values are not accepted.
             Default: 1 (liquid water).
-        source : str, int, or StoppingPowerSource, optional
+        source : str, int, StoppingPowerSource, or a sequence of them, optional
             Stopping-power data source:
               - "default" : PSTAR when tabulated data cover the material and
                             energy (IDs 1-9), otherwise Bethe (case-insensitive).
@@ -156,7 +156,7 @@ NB_MODULE(stopping, m) {
             Any material ID returned by pyamtrack.materials.get_ids(), or a
             pyamtrack.materials.Material object. Boolean values are not accepted.
             Default: 1 (liquid water).
-        source : str, int, or StoppingPowerSource, optional
+        source : str, int, StoppingPowerSource, or a sequence of them, optional
             Stopping-power data source:
               - "default" : PSTAR when tabulated data cover the material and
                             energy (IDs 1-9), otherwise Bethe (case-insensitive).

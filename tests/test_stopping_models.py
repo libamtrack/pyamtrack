@@ -99,3 +99,28 @@ def test_material_independence(electron_energy_MeV, models):
     for model in models:
         ranges = [stopping.electron_range(electron_energy_MeV, material=m, model=model) for m in materials]
         assert all(r > 0 for r in ranges), f"{model} failed with some material"
+
+
+def test_electron_range_validates_vectorized_materials_and_models():
+    materials = np.array([1, 2])
+    models = np.array([7, 8])
+
+    values = stopping.electron_range(100.0, material=materials, model=models)
+    expected = np.array(
+        [
+            stopping.electron_range(100.0, material=int(material), model=int(model))
+            for material, model in zip(materials, models)
+        ]
+    )
+
+    np.testing.assert_allclose(values, expected)
+
+
+def test_electron_range_rejects_invalid_vectorized_model():
+    with pytest.raises(ValueError, match="Unknown model ID: 999"):
+        stopping.electron_range(100.0, model=np.array([7, 999]))
+
+
+def test_electron_range_rejects_invalid_vectorized_material():
+    with pytest.raises(ValueError, match="invalid material ID: 999"):
+        stopping.electron_range(100.0, material=np.array([1, 999]))

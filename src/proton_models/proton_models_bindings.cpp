@@ -84,7 +84,7 @@ NB_MODULE(proton_models, m) {
             Any material ID returned by pyamtrack.materials.get_ids(), or a
             pyamtrack.materials.Material object. Boolean values are not accepted.
             Default: 1 (liquid water).
-        averaging : str or Averaging, optional
+        averaging : str, Averaging, or a sequence of them, optional
             LET averaging convention:
               - "dose"  : dose-averaged LET (LET_d) — weighted by dose contribution
                           (case-insensitive).

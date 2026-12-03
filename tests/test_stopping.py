@@ -32,6 +32,32 @@ def test_stopping_power_rejects_integer_particle_arguments(function):
         function(100.0, particle=PROTON_NO)
 
 
+@pytest.mark.parametrize("function", [pyamtrack.stopping.mass_stopping_power, pyamtrack.stopping.stopping_power])
+def test_stopping_power_rejects_non_numeric_energy(function):
+    with pytest.raises(TypeError, match="energy_MeV must be a number"):
+        function("100.0", particle=PROTON)
+
+
+@pytest.mark.parametrize("function", [pyamtrack.stopping.mass_stopping_power, pyamtrack.stopping.stopping_power])
+def test_stopping_power_supports_vectorized_sources(function):
+    values, source_ids = function(
+        100.0,
+        particle=PROTON,
+        source=["pstar", "bethe"],
+        allow_bethe_fallback=True,
+        full_output=True,
+    )
+
+    assert values.shape == (2,)
+    np.testing.assert_array_equal(source_ids, np.array([2, 1]))
+
+
+@pytest.mark.parametrize("function", [pyamtrack.stopping.mass_stopping_power, pyamtrack.stopping.stopping_power])
+def test_stopping_power_rejects_invalid_vectorized_sources(function):
+    with pytest.raises(ValueError, match="Invalid stopping power source string: invalid"):
+        function(100.0, particle=PROTON, source=["pstar", "invalid"])
+
+
 def test_mass_and_linear_stopping_power_have_expected_units():
     material = pyamtrack.materials.water_liquid
     mass_value = pyamtrack.stopping.mass_stopping_power(100.0, particle=PROTON, material=material, source="pstar")
