@@ -16,6 +16,13 @@ extern "C" {
 nb::object dose_bortfeld(const nb::object& depth_cm, const nb::object& fluence_cm2, const nb::object& energy_MeV,
                          const nb::object& energy_spread_fraction, const nb::object& material, const nb::object& eps,
                          bool cartesian_product) {
+  if (!validate_vectorized_argument(depth_cm, validate_numeric_scalar, true) ||
+      !validate_vectorized_argument(fluence_cm2, validate_numeric_scalar, true) ||
+      !validate_vectorized_argument(energy_MeV, validate_numeric_scalar, true) ||
+      !validate_vectorized_argument(energy_spread_fraction, validate_numeric_scalar, true) ||
+      !validate_vectorized_argument(eps, validate_numeric_scalar, true)) {
+    throw nb::type_error("numeric arguments must be numbers, lists, or NumPy arrays of numbers");
+  }
   if (!validate_vectorized_argument(material, validate_material_scalar, true)) {
     throw nb::type_error("material must be an int, a Material, or a list / NumPy array of either");
   }

@@ -149,6 +149,22 @@ def test_let_wilkens_supports_string_and_enum_averaging():
     assert dose_from_string >= track_from_string
 
 
+def test_let_wilkens_supports_vectorized_averaging():
+    values = proton_models.let_wilkens(
+        [DEPTH_CM, DEPTH_CM],
+        [ENERGY_MEV, ENERGY_MEV],
+        averaging=["dose", "track"],
+    )
+    expected = np.array(
+        [
+            proton_models.let_wilkens(DEPTH_CM, ENERGY_MEV, averaging=averaging)
+            for averaging in ["dose", "track"]
+        ]
+    )
+
+    np.testing.assert_allclose(values, expected)
+
+
 def test_let_wilkens_returns_positive_vectorized_let():
     depths = np.array([2.0, 8.0, 12.0])
 
