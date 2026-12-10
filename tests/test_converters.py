@@ -1,12 +1,36 @@
 import numpy as np
+import pytest
 import pyamtrack.particles
 
-from pyamtrack.converters import beta_from_energy, energy_from_beta
-
+from pyamtrack.converters import (
+    beta_from_energy,
+    dose_from_fluence,
+    energy_from_beta,
+    energy_from_momentum,
+    fluence_from_dose,
+    momentum_from_energy,
+)
 
 PROTON = pyamtrack.particles.proton
 CARBON = pyamtrack.particles.from_string("12C")
 
+
+def test_dose_fluence_round_trip_default_source():
+    fluence = 1e9
+    dose = dose_from_fluence(100.0, PROTON, fluence, material=1, stopping_power_source=0)
+    result = fluence_from_dose(100.0, PROTON, dose, material=1, stopping_power_source=0)
+
+    assert result == pytest.approx(fluence, rel=1e-6)
+
+
+@pytest.mark.parametrize("func, args", [
+    (dose_from_fluence, (100.0, PROTON, 1e9)),
+    (fluence_from_dose, (100.0, PROTON, 1.0)),
+])
+@pytest.mark.parametrize("source", [-1, 4])
+def test_dose_fluence_rejects_invalid_source(func, args, source):
+    with pytest.raises(ValueError):
+        func(*args, material=1, stopping_power_source=source)
 
 def test_beta_from_energy_accepts_energy_array_with_scalar_particle():
     energies = np.array([10.0, 100.0, 200.0])
@@ -56,3 +80,14 @@ def test_beta_from_energy_cartesian_product():
 
     assert result.shape == expected.shape
     np.testing.assert_allclose(result, expected)
+
+@pytest.mark.xfail(
+    reason="Upstream libamtrack momentum conversion uses inconsistent mass constants: <link-do-zgłoszenia>",
+    strict=True,
+)
+@pytest.mark.parametrize("energy, particle", [(100.0, PROTON), (1200.0, CARBON)])
+def test_momentum_energy_round_trip(energy, particle):
+    momentum = momentum_from_energy(energy, particle)
+    recovered_energy = energy_from_momentum(momentum, particle)
+
+    assert recovered_energy == pytest.approx(energy, rel=1e-6)

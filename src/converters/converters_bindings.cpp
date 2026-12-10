@@ -194,12 +194,16 @@ const char* dose_from_fluence_doc = R"pbdoc(
     stopping_power_source : int, StoppingPowerSource, or str, optional
         Stopping-power data source. Supported values are:
 
-        - ``0`` or ``"default"``
-        - ``1`` or ``"bethe"``
-        - ``2`` or ``"pstar"``
-        - ``3`` or ``"icru"``
+        - ``0``, ``"default"``, or ``StoppingPowerSource.DEFAULT``:
+          automatically select an available source.
+        - ``1``, ``"bethe"``, or ``StoppingPowerSource.BETHE``:
+          analytical Bethe formula.
+        - ``2``, ``"pstar"``, or ``StoppingPowerSource.PSTAR``:
+          NIST PSTAR tables.
+        - ``3``, ``"icru"``, or ``StoppingPowerSource.ICRU``:
+          ICRU tables.
 
-        The default is ``1`` (Bethe).
+        String values are case-insensitive. Default: ``0`` (default source).
 
     cartesian_product : bool, optional
         If False, array arguments are evaluated elementwise. If True, all
@@ -234,12 +238,16 @@ const char* fluence_from_dose_doc = R"pbdoc(
     stopping_power_source : int, StoppingPowerSource, or str, optional
         Stopping-power data source. Supported values are:
 
-        - ``0`` or ``"default"``
-        - ``1`` or ``"bethe"``
-        - ``2`` or ``"pstar"``
-        - ``3`` or ``"icru"``
+        - ``0``, ``"default"``, or ``StoppingPowerSource.DEFAULT``:
+          automatically select an available source.
+        - ``1``, ``"bethe"``, or ``StoppingPowerSource.BETHE``:
+          analytical Bethe formula.
+        - ``2``, ``"pstar"``, or ``StoppingPowerSource.PSTAR``:
+          NIST PSTAR tables.
+        - ``3``, ``"icru"``, or ``StoppingPowerSource.ICRU``:
+          ICRU tables.
 
-        The default is ``1`` (Bethe).
+        String values are case-insensitive. Default: ``0`` (default source).
 
     cartesian_product : bool, optional
         If False, array arguments are evaluated elementwise. If True, all
@@ -252,7 +260,6 @@ const char* fluence_from_dose_doc = R"pbdoc(
         scalar for scalar inputs and a NumPy array when at least one input is
         array-like.
 )pbdoc";
-
 
 const char* energy_from_energy_per_amu_doc = R"pbdoc(
     Calculate the total kinetic energy of a particle from its kinetic energy
