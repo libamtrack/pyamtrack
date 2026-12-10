@@ -26,16 +26,12 @@ nb::object energy_from_beta(const nb::object beta, const nb::object particle, co
     const long particle_no = static_cast<long>(variant_cast<int>(vec[1]));
 
 
-<<<<<<< HEAD
-    return AT_E_MeV_from_E_MeV_u(AT_E_from_beta_single(beta_vc), particle_no);
-=======
     if (beta_vc < 0.0 || beta_vc >= 1.0) {
       throw std::out_of_range(
           "beta must be greater than or equal to 0 and less than 1.");
     }
 
     return AT_E_MeV_u_from_E_MeV(AT_E_from_beta_single(beta_vc), particle_no);
->>>>>>> c6c8fd8 (Add input validation for converter functions and update tests)
   };
 
   if (cartesian_product) {

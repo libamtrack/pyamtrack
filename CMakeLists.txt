@@ -167,6 +167,8 @@ foreach(TARGET ${PYAMTRACK_TARGETS})
   nanobind_add_module(${TARGET} ${SOURCES})
 endforeach()
 
+target_sources(converters PRIVATE src/stopping/stopping_power_source.cpp)
+
 # Loop through the targets and link them against the required libraries.
 foreach(TARGET ${PYAMTRACK_TARGETS} _core)
   target_link_libraries(${TARGET} PRIVATE
@@ -175,6 +177,7 @@ foreach(TARGET ${PYAMTRACK_TARGETS} _core)
     GSL::gslcblas
   )
 endforeach()
+
 
 # Pass the project version as a preprocessor definition.
 target_compile_definitions(_core PRIVATE VERSION_INFO=${PROJECT_VERSION})
