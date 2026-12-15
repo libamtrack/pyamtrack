@@ -34,9 +34,12 @@ pip install pyamtrack --pre
 
 Here's a quick example demonstrating how to use pyamtrack (ongoing development release):
 ```python
-from pyamtrack.converters import beta_from_energy
+import pyamtrack
 
-print(beta_from_energy(150))
+print(pyamtrack.converters.beta_from_energy(
+    150,
+    particle=pyamtrack.particles.proton,
+))
 ```
 
 ### Documentation
