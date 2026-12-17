@@ -105,6 +105,8 @@ arguments exposed through nanobind.
 - `model(name)`
 - `electron_range(energy_MeV, material=1, model="tabata",
   cartesian_product=False)`
+- `ElectronRangeModel` — enum of the electron-range models accepted by
+  `electron_range`
 
 ### `pyamtrack.proton_models`
 
@@ -247,10 +249,13 @@ lists the currently bound functions or constructors that use the argument.
 ### `model`
 
 - **Meaning:** Selectable calculation model.
-- **Type:** A function-specific model name (`str`), model ID (`int`), enum
-  value, or supported list/NumPy array of model selectors.
-- **Used by:** `stopping.electron_range` and any future API that exposes
-  multiple calculation models.
+- **Type:** A case-insensitive model name (`str`), model ID (`int`),
+  `stopping.ElectronRangeModel` enum value, or supported list/NumPy array of
+  model selectors.
+- **Used by:** `stopping.electron_range`.
+- **Default:** `"tabata"` (model ID `7`).
+- **Current names:** `"butts_katz"`, `"waligorski"`, `"geiss"`, `"scholz"`,
+  `"edmund"`, `"tabata"`, and `"scholz_new"`.
 - **Rules:** Accepted names, IDs, enum values, and defaults are defined by
   each function. Use `model` when the argument selects the implementation or
   theoretical model used for a calculation.
