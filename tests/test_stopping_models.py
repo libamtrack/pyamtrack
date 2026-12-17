@@ -99,6 +99,21 @@ def test_invalid_energies_are_rejected(energy):
         stopping.electron_range(energy)
 
 
+@pytest.mark.parametrize(
+    "energy,kwargs",
+    [
+        ([1.0, -1.0], {}),
+        (np.array([1.0, -1.0]), {}),
+        (np.array([1.0, np.nan]), {}),
+        ([1.0, -1.0], {"cartesian_product": True}),
+    ],
+    ids=["list-negative", "array-negative", "array-nan", "cartesian-list-negative"],
+)
+def test_invalid_energies_in_sequences_are_rejected(energy, kwargs):
+    with pytest.raises(ValueError, match="energy_MeV"):
+        stopping.electron_range(energy, **kwargs)
+
+
 def test_mixed_model_sequences_are_normalized():
     values = stopping.electron_range([100.0, 100.0], model=["tabata", 7])
     expected = stopping.electron_range(100.0, model="tabata")
