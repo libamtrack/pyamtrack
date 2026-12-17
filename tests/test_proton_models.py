@@ -110,6 +110,14 @@ def test_dose_bortfeld_rejects_invalid_material():
         proton_models.dose_bortfeld(DEPTH_CM, FLUENCE_CM2, ENERGY_MEV, material="water_liquid")
 
 
+def test_dose_bortfeld_accepts_0d_material_array():
+    expected = proton_models.dose_bortfeld(1.0, 1e9, 100.0, material=1)
+    result = proton_models.dose_bortfeld(1.0, 1e9, 100.0, material=np.array(1))
+
+    assert isinstance(result, float)
+    assert result == pytest.approx(expected)
+
+
 def test_let_wilkens_supports_string_and_enum_averaging():
     dose_from_string = proton_models.let_wilkens(
         DEPTH_CM,

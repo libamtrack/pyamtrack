@@ -66,6 +66,71 @@ def test_default_source_supports_material_dependent_defaults():
     np.testing.assert_allclose(result, expected)
 
 
+@pytest.mark.parametrize("function", [pyamtrack.stopping.mass_stopping_power, pyamtrack.stopping.stopping_power])
+def test_stopping_power_functions_accept_0d_material_array(function):
+    expected = function(100.0, particle=PROTON, material=1)
+    result = function(100.0, particle=PROTON, material=np.array(1))
+
+    assert isinstance(result, float)
+    assert result == pytest.approx(expected)
+
+
+def test_stopping_power_accepts_strided_material_array_in_cartesian_mode():
+    materials = np.array([1, 999, 24, 999])[::2]
+    assert not materials.flags.c_contiguous
+
+    result = pyamtrack.stopping.stopping_power(
+        [100.0],
+        particle=PROTON,
+        material=materials,
+        source="bethe",
+        allow_bethe_fallback=True,
+        cartesian_product=True,
+    )
+    expected = np.array(
+        [
+            [
+                pyamtrack.stopping.stopping_power(
+                    100.0, particle=PROTON, material=material, source="bethe", allow_bethe_fallback=True
+                )
+                for material in (1, 24)
+            ]
+        ]
+    )
+
+    assert result.shape == (1, 2)
+    np.testing.assert_allclose(result, expected)
+
+
+def test_stopping_power_preserves_2d_material_shape_in_cartesian_mode():
+    materials = np.array([[1, 24], [1, 24]])
+
+    result = pyamtrack.stopping.stopping_power(
+        [100.0],
+        particle=PROTON,
+        material=materials,
+        source="bethe",
+        allow_bethe_fallback=True,
+        cartesian_product=True,
+    )
+    expected = np.array(
+        [
+            [
+                [
+                    pyamtrack.stopping.stopping_power(
+                        100.0, particle=PROTON, material=material, source="bethe", allow_bethe_fallback=True
+                    )
+                    for material in row
+                ]
+                for row in ((1, 24), (1, 24))
+            ]
+        ]
+    )
+
+    assert result.shape == (1, 2, 2)
+    np.testing.assert_allclose(result, expected)
+
+
 def test_stopping_power_functions_support_cartesian_products():
     energies = np.array([10.0, 100.0])
     particles = [PROTON, CARBON]
