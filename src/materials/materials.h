@@ -41,41 +41,6 @@ std::vector<long> get_ids();
 std::vector<std::string> get_names();
 
 /**
- * @brief transforms material into its corresponding id. If int is passed as input, then returns input;
- *
- * @return int a material id
- */
-inline int process_material(const nb::object& material) {
-  int material_id = 0;
-  if (PyBool_Check(material.ptr())) {
-    throw nb::type_error("Material argument must be an integer (not bool) or a pyamtrack.materials.Material object");
-  } else if (nb::isinstance<nb::int_>(material)) {
-    material_id = nb::cast<int>(material);
-  } else {
-    try {
-      nb::module_ pyamtrack_mod = nb::module_::import_("pyamtrack.materials");
-      nb::object MaterialType = pyamtrack_mod.attr("Material");
-
-      if (!nb::isinstance(material, MaterialType)) {
-        throw nb::type_error("Material argument must be an integer or a pyamtrack.materials.Material object");
-      }
-
-      material_id = nb::cast<int>(material.attr("id"));
-
-    } catch (const nb::python_error& e) {
-      // FIX: Re-throw the original Python error
-      throw;  // Preserves original Python exception type and traceback
-    } catch (const nb::cast_error& e) {
-      std::string error_msg = "Material object's 'id' attribute is not an integer: " + std::string(e.what());
-      throw nb::type_error(error_msg.c_str());
-    } catch (const std::exception& e) {  // Catches std::runtime_error and others
-      std::string error_msg = "An error occurred while processing the Material object: " + std::string(e.what());
-      throw std::runtime_error(error_msg.c_str());  // Nanobind will translate this
-    }
-  }
-  return material_id;
-}
-/**
  * @brief Retrieves the full names of all materials.
  *
  * Example:
@@ -163,34 +128,27 @@ class Material {
  * @throws std::invalid_argument (ValueError) if a material ID is not in the material table.
  * @throws nb::type_error if the argument is not an int, Material, list, or NumPy array.
  */
-inline void validate_material_argument(const nb::object& argument) {
-  if (nb::isinstance<nb::list>(argument)) {
-    nb::list values = nb::cast<nb::list>(argument);
-    for (size_t i = 0; i < values.size(); ++i) {
-      validate_material_argument(values[i]);
-    }
-    return;
-  }
-
-  if (nb::isinstance<nb::ndarray<>>(argument)) {
-    validate_material_argument(argument.attr("tolist")());
-    return;
-  }
-
+inline bool validate_material_scalar(const nb::object& argument) {
   long id;
+
   if (nb::isinstance<Material>(argument)) {
     id = nb::cast<Material>(argument).id;
   } else if (PyBool_Check(argument.ptr())) {
-    throw nb::type_error("material must be an int (not bool), a Material, or a list / NumPy array of either");
+    throw nb::type_error(
+        "material must be an int (not bool), a Material, or a list / NumPy array of either");
   } else if (nb::isinstance<nb::int_>(argument)) {
     id = nb::cast<long>(argument);
   } else {
-    throw nb::type_error("material must be an int, a Material, or a list / NumPy array of either");
+    throw nb::type_error(
+        "material must be an int, a Material, or a list / NumPy array of either");
   }
 
   if (id < 1 || AT_material_index_from_material_number(id) < 0) {
-    throw std::invalid_argument("invalid material ID: " + std::to_string(id));
+    throw std::invalid_argument(
+        "invalid material ID: " + std::to_string(id));
   }
+
+  return true;
 }
 
 inline nb::object parse_material_argument(const nb::object& argument) {

@@ -1,17 +1,17 @@
 #include "electron_range.h"
 
+#include <algorithm>
 #include <stdexcept>  // For std::runtime_error
 #include <string>     // For std::string
 #include <vector>     // For std::vector
 
 #include "../wrapper/cartesian_product.h"
 #include "../wrapper/multi_argument.h"
+#include "../wrapper/utils.h"
 
 extern "C" {
 #include "AT_ElectronRange.h"  // Contains AT_max_electron_range_m definition
 }
-using ids_getter = std::function<int(const nb::object&)>;
-
 std::vector<std::string> get_models() {
   std::vector<std::string> names;
   for (const auto& [name, id] : STOPPING_MODELS) {
@@ -45,30 +45,62 @@ int process_model(const nb::object& model) {
   return model_id;
 }
 
-static nb::object get_id(const nb::object& object, const ids_getter& getter) {
-  if (nb::isinstance<nb::list>(object)) {
-    auto list = nb::cast<nb::list>(object);
-    nb::list id;
-    for (int i = 0; i < nb::len(list); i++) {
-      id.append(getter(nb::cast(list[i])));
-    }
-    return nb::cast(id);
-  } else if (check_int_dtype(object)) {
-    return object;
-  } else if (nb::isinstance<nb::ndarray<>>(object)) {
-    throw nb::type_error("numpy arrays of type other than int unsupported");
-  } else {
-    int id = getter(object);
-    return nb::cast(id);
+bool validate_model_scalar(const nb::object& model) {
+  if (PyBool_Check(model.ptr())) {
+    throw nb::type_error("model must be an integer or a string (not bool)");
   }
+
+  const int model_id = process_model(model);
+  const bool supported = std::any_of(
+      STOPPING_MODELS.begin(), STOPPING_MODELS.end(),
+      [model_id](const auto& entry) { return entry.second == model_id; });
+  if (!supported) {
+    const std::string message = "Unknown model ID: " + std::to_string(model_id);
+    throw nb::value_error(message.c_str());
+  }
+  return true;
+}
+
+nb::object parse_model_argument(const nb::object& model) {
+  if (nb::isinstance<nb::list>(model)) {
+    nb::list values = nb::cast<nb::list>(model);
+    nb::list parsed_values;
+    for (size_t i = 0; i < values.size(); ++i) {
+      parsed_values.append(parse_model_argument(values[i]));
+    }
+    return parsed_values;
+  }
+
+  if (nb::isinstance<nb::ndarray<>>(model)) {
+    if (check_int_dtype(model)) {
+      return model;
+    }
+    return parse_model_argument(model.attr("tolist")());
+  }
+
+  return nb::cast(process_model(model));
 }
 
 nb::object electron_range(const nb::object& energy_MeV, const nb::object& material, const nb::object& model,
                           const bool cartesian_product) {
+  if (!validate_vectorized_argument(energy_MeV, validate_numeric_scalar, true)) {
+    throw nb::type_error("energy_MeV must be a number, list, or NumPy array of numbers");
+  }
+  if (!validate_vectorized_argument(material, validate_material_scalar, true)) {
+    throw nb::type_error("material must be an int, a Material, or a list / NumPy array of either");
+  }
+  if (!validate_vectorized_argument(model, validate_model_scalar, true)) {
+    throw nb::type_error("model must be an integer or string, list, or NumPy array of either");
+  }
+
   std::vector<nb::object> arguments_vector;
   arguments_vector.push_back(energy_MeV);
-  arguments_vector.push_back(get_id(material, process_material));  // unifying materials to int
-  arguments_vector.push_back(get_id(model, process_model));        // unifying models to int
+  if (cartesian_product && nb::isinstance<nb::ndarray<>>(material) && check_int_dtype(material)) {
+    arguments_vector.push_back(material);
+  } else {
+    arguments_vector.push_back(parse_material_argument(material));
+  }
+  arguments_vector.push_back(parse_model_argument(model));
   auto electron_range_vector = [](const std::vector<std::variant<double, int>>& vec) -> double {
     if (vec.size() < 3) {
       throw std::invalid_argument("Input vector must have at least three elements.");
