@@ -31,12 +31,9 @@ enum class ElectronRangeModel : int {
  * the corresponding model ID used in the underlying C/C++ implementation.
  */
 inline const std::map<std::string, ElectronRangeModel> ELECTRON_RANGE_MODELS = {
-    {"butts_katz", ElectronRangeModel::ButtsKatz},
-    {"waligorski", ElectronRangeModel::Waligorski},
-    {"geiss", ElectronRangeModel::Geiss},
-    {"scholz", ElectronRangeModel::Scholz},
-    {"edmund", ElectronRangeModel::Edmund},
-    {"tabata", ElectronRangeModel::Tabata},
+    {"butts_katz", ElectronRangeModel::ButtsKatz}, {"waligorski", ElectronRangeModel::Waligorski},
+    {"geiss", ElectronRangeModel::Geiss},          {"scholz", ElectronRangeModel::Scholz},
+    {"edmund", ElectronRangeModel::Edmund},        {"tabata", ElectronRangeModel::Tabata},
     {"scholz_new", ElectronRangeModel::ScholzNew},
 };
 
