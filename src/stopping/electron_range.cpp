@@ -1,5 +1,7 @@
 #include "electron_range.h"
 
+#include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <stdexcept>
 #include <string>
@@ -20,7 +22,10 @@ std::vector<std::string> get_models() {
 }
 
 ElectronRangeModel parse_model_name(const std::string& model_name) {
-  auto it = ELECTRON_RANGE_MODELS.find(model_name);
+  std::string normalized_name = model_name;
+  std::transform(normalized_name.begin(), normalized_name.end(), normalized_name.begin(),
+                 [](unsigned char c) { return std::tolower(c); });
+  auto it = ELECTRON_RANGE_MODELS.find(normalized_name);
   if (it == ELECTRON_RANGE_MODELS.end()) {
     throw std::invalid_argument("Unknown model name: " + model_name);
   }

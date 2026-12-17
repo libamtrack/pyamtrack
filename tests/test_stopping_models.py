@@ -76,6 +76,17 @@ def test_model_enum_is_accepted(electron_energy_MeV):
     assert range_by_enum == range_by_name
 
 
+def test_model_names_are_case_insensitive(electron_energy_MeV):
+    expected = stopping.electron_range(electron_energy_MeV, model="tabata")
+
+    assert stopping.electron_range(electron_energy_MeV, model="TABATA") == expected
+    assert stopping.electron_range(electron_energy_MeV, model="Tabata") == expected
+    assert stopping.model("TABATA") == stopping.model("tabata")
+
+    values = stopping.electron_range([100.0, 100.0], model=["TABATA", 7])
+    np.testing.assert_allclose(values, expected)
+
+
 @pytest.mark.parametrize("model_id", [-1, 0, 1, 9, 99])
 def test_invalid_model_ids_are_rejected(electron_energy_MeV, model_id):
     with pytest.raises(ValueError, match="Invalid electron range model ID"):
