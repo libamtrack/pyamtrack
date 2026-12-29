@@ -116,55 +116,18 @@ arguments exposed through nanobind.
 
 ### `pyamtrack.track`
 
+The module is a clean-slate skeleton: only the two functions from the
+libamtrack porting-status documentation are bound, as templates that
+raise `NotImplementedError` until the module is designed and implemented
+from scratch (see the TODOs in `src/track/track_radial.h`):
+
 - `track_width(energy_MeV, material=1, model="tabata",
-  cartesian_product=False)`
-- `point_track_width(energy_MeV, material=1, model,
-  cartesian_product=False)`, `site_track_width(...)`, and
-  `extended_track_width(...)` with the same signature. The `model`
-  argument is required (no default) and must be a Katz-compatible
-  electron range model (`"butts_katz"`, `"waligorski"`, or `"edmund"`),
-  as a scalar, list, or NumPy int array; incompatible models raise
-  `ValueError`. The track width does not depend on the target, so the
-  three functions return the same values as `track_width` for the same
-  energy, material, and model.
-- `point_target`, `site_target`, and `extended_target`, each with the
-  signature `(radius_m, energy_MeV_u, particle, material=1, model=...,
-  rdd_parameters=None, electron_range_model=None, source="default",
-  cartesian_product=False, allow_bethe_fallback=False,
-  shell_averaged=False)`.
-- `katz_point`, `geiss`, `katz_site`, `cucinotta_point`,
-  `katz_extended_target`, and `cucinotta_extended_target`, each with the
-  signature `(radius_m, energy_MeV_u, particle, material=1,
-  rdd_parameters=None, electron_range_model=<model default>,
-  source="default", cartesian_product=False, allow_bethe_fallback=False)`.
-
-Note: the radial-dose functions are implemented in `src/track/radial_dose.cpp`
-on top of the libamtrack `AT_D_RDD_Gy` dispatcher. Shell-averaged doses
-(`shell_averaged=True`) are computed by numerical integration of the
-point dose over each shell.
-
-The target-oriented functions use the RDD family as a selector. Katz and
-Cucinotta support point and extended-target calculations; Katz supports the
-site calculation; Geiss is exposed as the simplified extended-target RDD.
-Unsupported family/target combinations raise `NotImplementedError`. With
-`shell_averaged=True`, `radius_m` is either `[inner_m, outer_m]` for one shell
-or a sequence of such pairs.
-
-| Function | `rdd_parameters` keys | Default `electron_range_model` |
-| --- | --- | --- |
-| `katz_point` | `r_min_m`, `d_min_Gy` | `"waligorski"` |
-| `geiss` | `a0_m` | `"geiss"` |
-| `katz_site` | `a0_m`, `d_min_Gy` | `"waligorski"` |
-| `cucinotta_point` | `r_min_m`, `d_min_Gy` | `"tabata"` |
-| `katz_extended_target` | `r_min_m`, `a0_m`, `d_min_Gy` | `"waligorski"` |
-| `cucinotta_extended_target` | `r_min_m`, `a0_m`, `d_min_Gy` | `"tabata"` |
-
-The radial dose functions accept `radius_m` as a scalar, list, or 1-D NumPy
-array. `energy_MeV_u`, `particle`, and `material` define the evaluated
-configurations and follow the usual elementwise or `cartesian_product`
-semantics. The result has shape `(*configuration_shape, n_radii)`; the radius
-axis is omitted for a scalar `radius_m`, and a float is returned when every
-argument is scalar.
+  cartesian_product=False)` — template, not implemented yet.
+- `radial_dose(radius_m, energy_MeV_u, particle, material=1,
+  model="katz", target="point", rdd_parameters=None,
+  electron_range_model=None, source="default",
+  cartesian_product=False, allow_bethe_fallback=False)` — template
+  signature, to be finalized during the design; not implemented yet.
 
 `get_ids`, `get_long_names`, `get_names`, `get_acronyms`, and `get_models`
 take no arguments. `Averaging` is an enum, not a function argument, and its

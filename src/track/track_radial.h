@@ -5,47 +5,39 @@
 
 namespace nb = nanobind;
 
-// The radial-dose functions (point_target, site_target, extended_target,
-// katz_point, geiss, katz_site, cucinotta_point, katz_extended_target,
-// cucinotta_extended_target) are declared in radial_dose.h and implemented
-// in radial_dose.cpp.
+// Track structure module — clean-slate skeleton.
+//
+// This module is intentionally empty of implementation: the declarations
+// and bindings below are templates for the two functions listed in the
+// libamtrack porting-status documentation ("Track Structure Models").
+// The API design (argument names, model/target selection, parameter
+// handling, broadcasting) is to be decided and implemented from scratch
+// on top of these templates; both functions currently raise
+// NotImplementedError (see track_radial.cpp).
+//
+// TODO(design): finalize the signatures below before implementing:
+//   - how the radial dose model family and target are selected
+//     (e.g. model="katz"/"geiss"/"cucinotta", target="point"/"site"/"extended"),
+//   - how model-specific parameters (r_min_m, a0_m, d_min_Gy) are passed,
+//   - which electron range models each family accepts,
+//   - stopping-power source handling and broadcasting rules.
 
 /**
- * @brief Calculate the maximum delta-electron range (track width) in meters.
+ * @brief Maximum delta-electron range (track width) in meters.
  *
- * @param energy_MeV        Kinetic energy per nucleon in MeV/u (scalar, list, or NumPy array).
- * @param material          Material ID or Material object (scalar or sequence).
- * @param model             Electron range model (ElectronRangeModel, name, or ID; scalar or sequence).
- * @param cartesian_product Whether energy/material/model are combined as a Cartesian product.
+ * Template only — not implemented yet.
  */
 nb::object track_width(const nb::object& energy_MeV, const nb::object& material, const nb::object& model,
                        bool cartesian_product);
 
 /**
- * @brief Track width for the point target.
+ * @brief Radial dose distribution D(r) in Gy for a single ion.
  *
- * Same signature and semantics as track_width(), except that `model` has no
- * default and must be a Katz-compatible electron range model
- * ("butts_katz", "waligorski", or "edmund"). The track width itself does not
- * depend on the target; incompatible models raise a ValueError.
+ * Template only — not implemented yet.
  */
-nb::object point_track_width(const nb::object& energy_MeV, const nb::object& material, const nb::object& model,
-                             bool cartesian_product);
-
-/**
- * @brief Track width for the site target.
- *
- * Same signature and semantics as point_track_width().
- */
-nb::object site_track_width(const nb::object& energy_MeV, const nb::object& material, const nb::object& model,
-                            bool cartesian_product);
-
-/**
- * @brief Track width for the extended target.
- *
- * Same signature and semantics as point_track_width().
- */
-nb::object extended_track_width(const nb::object& energy_MeV, const nb::object& material, const nb::object& model,
-                                bool cartesian_product);
+nb::object radial_dose(const nb::object& radius_m, const nb::object& energy_MeV_u, const nb::object& particle,
+                       const nb::object& material, const nb::object& model, const nb::object& target,
+                       const nb::object& rdd_parameters, const nb::object& electron_range_model,
+                       const nb::object& source, bool cartesian_product, bool allow_bethe_fallback);
 
 #endif  // TRACK_RADIAL_H
