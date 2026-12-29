@@ -39,4 +39,4 @@ if sys.platform == "win32":
 
 from . import converters, materials, particles, proton_models, stopping
 
-__all__ = ["converters", "stopping", "materials", "particles", "proton_models"]
+__all__ = ["converters", "stopping", "materials", "particles", "proton_models", "straggling", "scattering"]
