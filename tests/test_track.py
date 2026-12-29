@@ -20,12 +20,11 @@ RADIAL_DOSE_FUNCTIONS = {
 }
 KATZ_FUNCTIONS = ["katz_point", "katz_site", "katz_extended_target"]
 
-# The radial-dose functions are temporarily not bound while the track-width
-# functions are implemented (see the TODO in src/track/track_radial.h).
-# Their tests are skipped, not deleted, until the bindings are restored.
+# Guard kept from the period when the radial-dose functions were not yet
+# bound; they are implemented now, so these tests run unconditionally.
 requires_radial_dose = pytest.mark.skipif(
     not hasattr(track, "katz_point"),
-    reason="radial-dose functions not yet re-implemented on this branch",
+    reason="radial-dose functions not bound in this build",
 )
 
 

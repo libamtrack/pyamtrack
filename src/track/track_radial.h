@@ -5,11 +5,10 @@
 
 namespace nb = nanobind;
 
-// TODO: The radial-dose functions (point_target, site_target, extended_target,
+// The radial-dose functions (point_target, site_target, extended_target,
 // katz_point, geiss, katz_site, cucinotta_point, katz_extended_target,
-// cucinotta_extended_target) are temporarily not declared or bound while the
-// track-width functions below are implemented. Re-add their declarations here
-// and bindings in track_bindings.cpp when their implementation lands.
+// cucinotta_extended_target) are declared in radial_dose.h and implemented
+// in radial_dose.cpp.
 
 /**
  * @brief Calculate the maximum delta-electron range (track width) in meters.

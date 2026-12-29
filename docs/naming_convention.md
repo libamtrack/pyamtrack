@@ -138,9 +138,10 @@ arguments exposed through nanobind.
   rdd_parameters=None, electron_range_model=<model default>,
   source="default", cartesian_product=False, allow_bethe_fallback=False)`.
 
-Note: the radial-dose functions described below are temporarily not bound
-while the track-width functions are implemented; their tests are skipped
-until the bindings are restored.
+Note: the radial-dose functions are implemented in `src/track/radial_dose.cpp`
+on top of the libamtrack `AT_D_RDD_Gy` dispatcher. Shell-averaged doses
+(`shell_averaged=True`) are computed by numerical integration of the
+point dose over each shell.
 
 The target-oriented functions use the RDD family as a selector. Katz and
 Cucinotta support point and extended-target calculations; Katz supports the
