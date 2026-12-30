@@ -59,8 +59,8 @@ def test_dose_bortfeld_broadcasts_numpy_scalar_against_list(cartesian_product):
 
 @pytest.mark.parametrize("cartesian_product", [False, True])
 def test_momentum_from_energy_accepts_numpy_scalar(cartesian_product):
-    # Converters do not run validate_numeric_scalar on the energy argument;
-    # the wrapper itself must accept NumPy scalars.
+    # NumPy scalars pass validate_numeric_scalar and must also be accepted
+    # by the wrappers.
     expected = converters.momentum_from_energy(
         100.0, pyamtrack.particles.proton, cartesian_product=cartesian_product
     )

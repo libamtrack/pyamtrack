@@ -12,6 +12,7 @@ extern "C" {
 }
 
 nb::object energy_from_beta(const nb::object beta, const nb::object particle, const bool cartesian_product) {
+  validate_vectorized_argument(beta, validate_numeric_scalar, "beta", true);
   validate_vectorized_argument(particle, validate_particle_scalar, "particle", true);
 
   std::vector<nb::object> arguments_vector;

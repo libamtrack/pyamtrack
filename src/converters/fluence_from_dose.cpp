@@ -13,11 +13,12 @@ extern "C" {
 
 nb::object fluence_from_dose(nb::object energy_MeV, nb::object particle, nb::object dose, nb::object material,
                              nb::object stopping_power_source, bool cartesian_product) {
+  validate_vectorized_argument(energy_MeV, validate_numeric_scalar, "energy_MeV", true);
   validate_vectorized_argument(material, validate_material_scalar, "material", true);
   validate_vectorized_argument(particle, validate_particle_scalar, "particle", true);
-
-  const long requested_source =
-    parse_stopping_power_source(stopping_power_source, "stopping_power_source");
+  validate_vectorized_argument(dose, validate_numeric_scalar, "dose", true);
+  validate_vectorized_argument(stopping_power_source, validate_stopping_power_source_scalar,
+                               "stopping_power_source", true);
 
   std::vector<nb::object> arguments_vector;
 
@@ -25,7 +26,7 @@ nb::object fluence_from_dose(nb::object energy_MeV, nb::object particle, nb::obj
   arguments_vector.push_back(parse_particle_argument(particle));
   arguments_vector.push_back(dose);
   arguments_vector.push_back(parse_material_argument(material));
-  arguments_vector.push_back(nb::cast(requested_source));
+  arguments_vector.push_back(parse_stopping_power_source_argument(stopping_power_source, "stopping_power_source"));
 
   auto fluence_from_dose_vector = [](const std::vector<std::variant<double, int>>& vec) -> double {
     if (vec.size() < 5) {

@@ -11,6 +11,7 @@ extern "C" {
 }
 
 nb::object energy_per_amu_from_energy(nb::object energy_MeV_u, nb::object particle, bool cartesian_product) {
+  validate_vectorized_argument(energy_MeV_u, validate_numeric_scalar, "energy_MeV", true);
   validate_vectorized_argument(particle, validate_particle_scalar, "particle", true);
 
   std::vector<nb::object> arguments_vector;

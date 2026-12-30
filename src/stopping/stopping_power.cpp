@@ -22,32 +22,6 @@ using StoppingPowerFunction = double (*)(const long, const double, const long, c
 
 namespace {
 
-void validate_stopping_power_source_scalar(const nb::object& source, const std::string& argument_name) {
-  // parse_stopping_power_source rejects bools and wrong types itself, so
-  // direct callers (dose_from_fluence/fluence_from_dose) get the same errors.
-  parse_stopping_power_source(source, argument_name);
-}
-
-nb::object parse_stopping_power_source_argument(const nb::object& source) {
-  if (nb::isinstance<nb::list>(source)) {
-    nb::list values = nb::cast<nb::list>(source);
-    nb::list parsed_values;
-    for (size_t i = 0; i < values.size(); ++i) {
-      parsed_values.append(parse_stopping_power_source_argument(values[i]));
-    }
-    return parsed_values;
-  }
-
-  if (is_numpy_array(source)) {
-    if (check_int_dtype(source)) {
-      return source;
-    }
-    return parse_stopping_power_source_argument(source.attr("tolist")());
-  }
-
-  return nb::cast(parse_stopping_power_source(source));
-}
-
 struct StoppingPowerEnergyBounds {
   double minimum;
   double maximum;

@@ -1,5 +1,7 @@
 #include "stopping_power.h"
 
+#include "../wrapper/utils.h"
+
 #include <algorithm>
 #include <cctype>
 #include <stdexcept>
@@ -47,6 +49,32 @@ long parse_stopping_power_source(const nb::object& source, const std::string& ar
 }
 
 
+
+void validate_stopping_power_source_scalar(const nb::object& source, const std::string& argument_name) {
+  // parse_stopping_power_source rejects bools and wrong types itself, so
+  // direct callers (dose_from_fluence/fluence_from_dose) get the same errors.
+  parse_stopping_power_source(source, argument_name);
+}
+
+nb::object parse_stopping_power_source_argument(const nb::object& source, const std::string& argument_name) {
+  if (nb::isinstance<nb::list>(source)) {
+    nb::list values = nb::cast<nb::list>(source);
+    nb::list parsed_values;
+    for (size_t i = 0; i < values.size(); ++i) {
+      parsed_values.append(parse_stopping_power_source_argument(values[i], argument_name));
+    }
+    return parsed_values;
+  }
+
+  if (is_numpy_array(source)) {
+    if (check_int_dtype(source)) {
+      return source;
+    }
+    return parse_stopping_power_source_argument(source.attr("tolist")(), argument_name);
+  }
+
+  return nb::cast(parse_stopping_power_source(source, argument_name));
+}
 
 long select_stopping_power_source(long source, long material_no, long particle_no) {
   if (source != static_cast<long>(StoppingPowerSource::Default)) {
