@@ -32,6 +32,46 @@ def test_stopping_power_rejects_integer_particle_arguments(function):
         function(100.0, particle=PROTON_NO)
 
 
+@pytest.mark.parametrize("function", [pyamtrack.stopping.mass_stopping_power, pyamtrack.stopping.stopping_power])
+def test_stopping_power_rejects_non_numeric_energy(function):
+    with pytest.raises(TypeError, match="energy_MeV: Expected numeric value, got: str"):
+        function("100.0", particle=PROTON)
+
+
+@pytest.mark.parametrize("function", [pyamtrack.stopping.mass_stopping_power, pyamtrack.stopping.stopping_power])
+def test_stopping_power_supports_vectorized_sources(function):
+    values, source_ids = function(
+        100.0,
+        particle=PROTON,
+        source=["pstar", "bethe"],
+        allow_bethe_fallback=True,
+        full_output=True,
+    )
+
+    assert values.shape == (2,)
+    np.testing.assert_array_equal(source_ids, np.array([2, 1]))
+
+
+@pytest.mark.parametrize("function", [pyamtrack.stopping.mass_stopping_power, pyamtrack.stopping.stopping_power])
+def test_stopping_power_rejects_invalid_vectorized_sources(function):
+    with pytest.raises(ValueError, match="source: Invalid stopping power source string: invalid"):
+        function(100.0, particle=PROTON, source=["pstar", "invalid"])
+
+
+@pytest.mark.parametrize("function", [pyamtrack.stopping.mass_stopping_power, pyamtrack.stopping.stopping_power])
+@pytest.mark.parametrize("source", [2.0, ("pstar", "bethe"), [2.0]])
+def test_stopping_power_rejects_wrong_source_types(function, source):
+    with pytest.raises(TypeError, match="Invalid stopping power source type. Must be StoppingPowerSource enum, integer, or string"):
+        function(100.0, particle=PROTON, source=source, allow_bethe_fallback=True)
+
+
+@pytest.mark.parametrize("function", [pyamtrack.stopping.mass_stopping_power, pyamtrack.stopping.stopping_power])
+@pytest.mark.parametrize("source", [True, [True]])
+def test_stopping_power_rejects_bool_source(function, source):
+    with pytest.raises(TypeError, match=r"source must be an integer, string, or StoppingPowerSource \(not bool\)"):
+        function(100.0, particle=PROTON, source=source, allow_bethe_fallback=True)
+
+
 def test_mass_and_linear_stopping_power_have_expected_units():
     material = pyamtrack.materials.water_liquid
     mass_value = pyamtrack.stopping.mass_stopping_power(100.0, particle=PROTON, material=material, source="pstar")
@@ -63,6 +103,71 @@ def test_default_source_supports_material_dependent_defaults():
     )
 
     assert result.shape == (2,)
+    np.testing.assert_allclose(result, expected)
+
+
+@pytest.mark.parametrize("function", [pyamtrack.stopping.mass_stopping_power, pyamtrack.stopping.stopping_power])
+def test_stopping_power_functions_accept_0d_material_array(function):
+    expected = function(100.0, particle=PROTON, material=1)
+    result = function(100.0, particle=PROTON, material=np.array(1))
+
+    assert isinstance(result, float)
+    assert result == pytest.approx(expected)
+
+
+def test_stopping_power_accepts_strided_material_array_in_cartesian_mode():
+    materials = np.array([1, 999, 24, 999])[::2]
+    assert not materials.flags.c_contiguous
+
+    result = pyamtrack.stopping.stopping_power(
+        [100.0],
+        particle=PROTON,
+        material=materials,
+        source="bethe",
+        allow_bethe_fallback=True,
+        cartesian_product=True,
+    )
+    expected = np.array(
+        [
+            [
+                pyamtrack.stopping.stopping_power(
+                    100.0, particle=PROTON, material=material, source="bethe", allow_bethe_fallback=True
+                )
+                for material in (1, 24)
+            ]
+        ]
+    )
+
+    assert result.shape == (1, 2)
+    np.testing.assert_allclose(result, expected)
+
+
+def test_stopping_power_preserves_2d_material_shape_in_cartesian_mode():
+    materials = np.array([[1, 24], [1, 24]])
+
+    result = pyamtrack.stopping.stopping_power(
+        [100.0],
+        particle=PROTON,
+        material=materials,
+        source="bethe",
+        allow_bethe_fallback=True,
+        cartesian_product=True,
+    )
+    expected = np.array(
+        [
+            [
+                [
+                    pyamtrack.stopping.stopping_power(
+                        100.0, particle=PROTON, material=material, source="bethe", allow_bethe_fallback=True
+                    )
+                    for material in row
+                ]
+                for row in ((1, 24), (1, 24))
+            ]
+        ]
+    )
+
+    assert result.shape == (1, 2, 2)
     np.testing.assert_allclose(result, expected)
 
 
@@ -188,6 +293,27 @@ def test_default_source_falls_back_to_bethe_outside_pstar_range(function):
     )
 
     np.testing.assert_array_equal(source_ids, np.array([2, 2, 1]))
+    np.testing.assert_allclose(values, expected)
+
+
+@pytest.mark.parametrize("function", [pyamtrack.stopping.mass_stopping_power, pyamtrack.stopping.stopping_power])
+def test_stopping_power_supports_object_dtype_particle_arrays(function):
+    values = function([100.0, 100.0], particle=np.array([PROTON, CARBON], dtype=object))
+    expected = function([100.0, 100.0], particle=[PROTON, CARBON])
+
+    np.testing.assert_allclose(values, expected)
+
+
+@pytest.mark.parametrize("function", [pyamtrack.stopping.mass_stopping_power, pyamtrack.stopping.stopping_power])
+@pytest.mark.parametrize(
+    "source",
+    [np.array(["pstar", "bethe"]), np.array(["pstar", "bethe"], dtype=object)],
+    ids=["unicode", "object"],
+)
+def test_stopping_power_supports_string_source_arrays(function, source):
+    values = function(100.0, particle=PROTON, source=source, allow_bethe_fallback=True)
+    expected = function(100.0, particle=PROTON, source=["pstar", "bethe"], allow_bethe_fallback=True)
+
     np.testing.assert_allclose(values, expected)
 
 

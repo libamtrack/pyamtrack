@@ -77,8 +77,8 @@ arguments exposed through nanobind.
 
 ### `pyamtrack.converters`
 
-- `beta_from_energy(energy_MeV_u)`
-- `energy_from_beta(beta)`
+- `beta_from_energy(energy_MeV, particle)`
+- `energy_from_beta(beta, particle)`
 
 ### `pyamtrack.materials`
 
@@ -105,6 +105,8 @@ arguments exposed through nanobind.
 - `model(name)`
 - `electron_range(energy_MeV, material=1, model="tabata",
   cartesian_product=False)`
+- `ElectronRangeModel` — enum of the electron-range models accepted by
+  `electron_range`
 
 ### `pyamtrack.proton_models`
 
@@ -279,14 +281,21 @@ lists the currently bound functions or constructors that use the argument.
 ### `model`
 
 - **Meaning:** Selectable calculation model.
-- **Type:** A function-specific model name (`str`), model ID (`int`), enum
-  value, or supported list/NumPy array of model selectors.
+- **Type:** A function-specific model name (`str` — case-insensitive for
+  `stopping.electron_range`), model ID (`int`),
+  `stopping.ElectronRangeModel` enum value, or supported list/NumPy array of
+  model selectors.
 - **Used by:** `stopping.electron_range`, `track.point_target`,
   `track.site_target`, and `track.extended_target`.
+- **Default:** `"tabata"` (model ID `7`) for `stopping.electron_range`;
+  track target functions have function-specific defaults.
+- **Current names:** `"butts_katz"`, `"waligorski"`, `"geiss"`, `"scholz"`,
+  `"edmund"`, `"tabata"`, and `"scholz_new"` for `stopping.electron_range`.
 - **Rules:** Accepted names, IDs, enum values, and defaults are defined by
-  each function. Track target functions accept the family names `"katz"`,
-  `"cucinotta"`, and `"geiss"`; unsupported family/target combinations raise
-  `NotImplementedError`.
+  each function. Use `model` when the argument selects the implementation or
+  theoretical model used for a calculation. Track target functions accept
+  the family names `"katz"`, `"cucinotta"`, and `"geiss"`; unsupported
+  family/target combinations raise `NotImplementedError`.
 
 ### `name`
 

@@ -3,6 +3,7 @@
 
 #include <nanobind/nanobind.h>
 
+#include <stdexcept>
 #include <vector>
 
 #include "types.h"
@@ -40,9 +41,27 @@ inline nb::object prepare_array_argument(const nb::object& scalar, std::size_t s
  *
  * @throws nb::type_error  If any input is not a float, int, list, or 1-D NumPy array.
  * @throws nb::value_error If lists/arrays have incompatible lengths.
+ * @throws std::invalid_argument (ValueError) Propagated unchanged from the wrapped function.
  * @throws std::runtime_error For other errors during processing of 1-D arrays.
  */
-inline nb::object wrap_multiargument_function(const MultiargumentFunc& func, const std::vector<nb::object>& input) {
+inline nb::object wrap_multiargument_function(const MultiargumentFunc& func,
+                                               const std::vector<nb::object>& input_in) {
+  // NumPy arrays with object/unicode dtypes are invisible to the
+  // DLPack-based nb::ndarray checks below; normalize them to lists
+  // (tolist() also unwraps 0-D arrays to scalars).
+  std::vector<nb::object> normalized_input;
+  normalized_input.reserve(input_in.size());
+  for (const auto& argument : input_in) {
+    if (is_numpy_array(argument) && !nb::isinstance<nb::ndarray<>>(argument)) {
+      normalized_input.push_back(argument.attr("tolist")());
+    } else {
+      // NumPy scalars (e.g. np.float32) are not Python float/int; unwrap
+      // them to plain Python scalars so the checks below accept them.
+      normalized_input.push_back(normalize_numpy_scalar(argument));
+    }
+  }
+  const std::vector<nb::object>& input = normalized_input;
+
   // Check for scalar types (float or int)
   bool scalars_only = true;
   size_t input_length = 0;  // length of input if it is not a scalar
@@ -57,7 +76,8 @@ inline nb::object wrap_multiargument_function(const MultiargumentFunc& func, con
       input_length = array.size();
       scalars_only = false;
       break;
-    } else if (!nb::isinstance<nb::float_>(argument) && !nb::isinstance<nb::int_>(argument)) {
+    } else if (!nb::isinstance<nb::float_>(argument) && !nb::isinstance<nb::int_>(argument) &&
+               !is_numpy_scalar(argument)) {
       // Handle unsupported types
       throw nb::type_error("Input must be a float, int, list, or 0-D/1-D NumPy array.");
     }
@@ -67,7 +87,7 @@ inline nb::object wrap_multiargument_function(const MultiargumentFunc& func, con
     std::vector<std::variant<double, int>> input_casted;
     input_casted.reserve(input.size());
     for (const auto& argument : input) {
-      if (PyFloat_Check(argument.ptr()))
+      if (PyFloat_Check(argument.ptr()) || is_numpy_floating_scalar(argument))
         input_casted.emplace_back(nb::cast<double>(argument));
       else {
         input_casted.emplace_back(nb::cast<int>(argument));
@@ -82,7 +102,8 @@ inline nb::object wrap_multiargument_function(const MultiargumentFunc& func, con
     // same shape.
     std::vector<nb::object> arguments;
     for (const auto& input_element : input) {
-      if (nb::isinstance<nb::float_>(input_element) || nb::isinstance<nb::int_>(input_element))
+      if (nb::isinstance<nb::float_>(input_element) || nb::isinstance<nb::int_>(input_element) ||
+          is_numpy_scalar(input_element))
         arguments.push_back(prepare_array_argument(input_element, (int)input_length));
       else if (nb::isinstance<nb::list>(input_element)) {
         arguments.push_back(input_element);
@@ -109,10 +130,13 @@ inline nb::object wrap_multiargument_function(const MultiargumentFunc& func, con
         std::vector<std::variant<double, int>> arguments_vector;
         for (auto& argument : arguments) {
           if (nb::isinstance<nb::list>(argument)) {
-            if (PyFloat_Check(argument[i].ptr()))
-              arguments_vector.emplace_back(nb::cast<double>(argument[i]));
+            // List elements are not normalized above, so they may still be
+            // NumPy scalars; floating ones must go through double, not int.
+            nb::object item = argument[i];
+            if (PyFloat_Check(item.ptr()) || is_numpy_floating_scalar(item))
+              arguments_vector.emplace_back(nb::cast<double>(item));
             else {
-              arguments_vector.emplace_back(nb::cast<int>(argument[i]));
+              arguments_vector.emplace_back(nb::cast<int>(item));
             }
           } else {
             auto array = nb::cast<nb::ndarray<const double, nb::shape<-1>>>(argument);
@@ -123,6 +147,8 @@ inline nb::object wrap_multiargument_function(const MultiargumentFunc& func, con
       }
     } catch (const nb::cast_error& e) {
       throw nb::type_error("1-D NumPy array dtype cannot be cast to double or input is not suitable.");
+    } catch (const std::invalid_argument&) {
+      throw;  // Let validation errors surface as ValueError, as in the scalar/Cartesian paths.
     } catch (const std::exception& e) {
       throw std::runtime_error("Error processing 1-D NumPy array: " + std::string(e.what()));
     }

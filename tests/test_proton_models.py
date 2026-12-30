@@ -110,6 +110,14 @@ def test_dose_bortfeld_rejects_invalid_material():
         proton_models.dose_bortfeld(DEPTH_CM, FLUENCE_CM2, ENERGY_MEV, material="water_liquid")
 
 
+def test_dose_bortfeld_accepts_0d_material_array():
+    expected = proton_models.dose_bortfeld(1.0, 1e9, 100.0, material=1)
+    result = proton_models.dose_bortfeld(1.0, 1e9, 100.0, material=np.array(1))
+
+    assert isinstance(result, float)
+    assert result == pytest.approx(expected)
+
+
 def test_let_wilkens_supports_string_and_enum_averaging():
     dose_from_string = proton_models.let_wilkens(
         DEPTH_CM,
@@ -147,6 +155,22 @@ def test_let_wilkens_supports_string_and_enum_averaging():
     assert track_from_string == pytest.approx(track_from_enum)
     assert track_from_uppercase_string == pytest.approx(track_from_string)
     assert dose_from_string >= track_from_string
+
+
+def test_let_wilkens_supports_vectorized_averaging():
+    values = proton_models.let_wilkens(
+        [DEPTH_CM, DEPTH_CM],
+        [ENERGY_MEV, ENERGY_MEV],
+        averaging=["dose", "track"],
+    )
+    expected = np.array(
+        [
+            proton_models.let_wilkens(DEPTH_CM, ENERGY_MEV, averaging=averaging)
+            for averaging in ["dose", "track"]
+        ]
+    )
+
+    np.testing.assert_allclose(values, expected)
 
 
 def test_let_wilkens_returns_positive_vectorized_let():
@@ -240,6 +264,45 @@ def test_let_wilkens_rejects_invalid_averaging_and_material():
 
     with pytest.raises(TypeError):
         proton_models.let_wilkens(DEPTH_CM, ENERGY_MEV, material=True)
+
+
+def test_validation_errors_name_the_offending_argument():
+    with pytest.raises(TypeError, match="depth_cm: Expected numeric value, got: str"):
+        proton_models.dose_bortfeld([DEPTH_CM, "invalid"], FLUENCE_CM2, ENERGY_MEV)
+
+    with pytest.raises(TypeError, match="eps: Expected numeric value, got: bool"):
+        proton_models.dose_bortfeld(DEPTH_CM, FLUENCE_CM2, ENERGY_MEV, eps=True)
+
+    with pytest.raises(TypeError, match="material must be an int, a Material"):
+        proton_models.dose_bortfeld(DEPTH_CM, FLUENCE_CM2, ENERGY_MEV, material="water_liquid")
+
+    with pytest.raises(TypeError, match="averaging must be an Averaging enum value or a string"):
+        proton_models.let_wilkens(DEPTH_CM, ENERGY_MEV, averaging=1)
+
+
+@pytest.mark.parametrize(
+    "averaging",
+    [np.array(["dose", "track"]), np.array(["dose", "track"], dtype=object)],
+    ids=["unicode", "object"],
+)
+def test_let_wilkens_supports_string_averaging_arrays(averaging):
+    values = proton_models.let_wilkens([DEPTH_CM, DEPTH_CM], [ENERGY_MEV, ENERGY_MEV], averaging=averaging)
+    expected = proton_models.let_wilkens([DEPTH_CM, DEPTH_CM], [ENERGY_MEV, ENERGY_MEV], averaging=["dose", "track"])
+
+    np.testing.assert_allclose(values, expected)
+
+
+def test_dose_bortfeld_supports_object_dtype_arrays():
+    water = pyamtrack.materials.water_liquid
+    values = proton_models.dose_bortfeld(
+        DEPTH_CM,
+        FLUENCE_CM2,
+        np.array([ENERGY_MEV, ENERGY_MEV], dtype=object),
+        material=np.array([water, water], dtype=object),
+    )
+    expected = proton_models.dose_bortfeld(DEPTH_CM, FLUENCE_CM2, ENERGY_MEV, material=water)
+
+    np.testing.assert_allclose(values, [expected, expected])
 
 
 def test_proton_models_reject_incompatible_vector_lengths():

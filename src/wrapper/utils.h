@@ -1,9 +1,11 @@
 #ifndef WRAPPER_UTILS_H
 #define WRAPPER_UTILS_H
 
+#include <nanobind/stl/string.h>
 #include <nanobind/nanobind.h>
 #include <nanobind/ndarray.h>
 
+#include <string>
 #include <variant>
 
 namespace nb = nanobind;
@@ -53,6 +55,109 @@ inline bool is_c_contiguous(const nb::ndarray<T>& arr) {
 template <typename T>
 T variant_cast(const std::variant<double, int>& v) {
   return std::visit([](auto&& arg) -> T { return static_cast<T>(arg); }, v);
+}
+
+inline bool is_object_array(const nb::object& array) {
+  return nb::cast<std::string>(
+             array.attr("dtype").attr("kind")) == "O";
+}
+
+// Python-level NumPy array check. Unlike nb::isinstance<nb::ndarray<>>(),
+// which goes through DLPack and therefore rejects object/unicode dtypes
+// (DLPack has no codes for them), this recognizes every np.ndarray.
+inline bool is_numpy_array(const nb::object& argument) {
+  return nb::isinstance(argument, nb::module_::import_("numpy").attr("ndarray"));
+}
+
+// Checks for NumPy scalar types. Only np.float64 is also a Python float
+// (and no NumPy integer is a Python int), so nb::float_/nb::int_ and
+// PyFloat_Check/PyLong_Check miss e.g. np.float32 and np.int64. np.bool_
+// is neither np.integer nor np.floating, so it is excluded here.
+inline bool is_numpy_integer_scalar(const nb::object& argument) {
+  return nb::isinstance(argument, nb::module_::import_("numpy").attr("integer"));
+}
+
+inline bool is_numpy_floating_scalar(const nb::object& argument) {
+  return nb::isinstance(argument, nb::module_::import_("numpy").attr("floating"));
+}
+
+inline bool is_numpy_scalar(const nb::object& argument) {
+  return is_numpy_integer_scalar(argument) || is_numpy_floating_scalar(argument);
+}
+
+// Converts a NumPy scalar to the equivalent Python int/float via .item();
+// every other object is returned unchanged.
+inline nb::object normalize_numpy_scalar(const nb::object& argument) {
+  return is_numpy_scalar(argument) ? argument.attr("item")() : argument;
+}
+
+template <typename ScalarValidatorFunc>
+inline void validate_vectorized_argument(const nb::object& argument, const ScalarValidatorFunc& validate_scalar,
+                                         const std::string& argument_name, bool check_all_values = false) {
+  if (nb::isinstance<nb::list>(argument)) {
+    auto list_values = nb::cast<nb::list>(argument);
+
+    for (size_t i = 0; i < list_values.size(); i++) {
+      nb::object item = nb::cast(list_values[i]);
+      validate_vectorized_argument(item, validate_scalar, argument_name, check_all_values);
+    }
+    return;
+  }
+
+  if (is_numpy_array(argument)) {
+    // ndim/size via Python attributes: nb::cast<nb::ndarray<>>() would go
+    // through DLPack and fail for object/unicode dtypes.
+    const size_t ndim = nb::cast<size_t>(argument.attr("ndim"));
+    const size_t size = nb::cast<size_t>(argument.attr("size"));
+    auto values = argument.attr("tolist")();
+
+    if (ndim == 0) {
+      validate_scalar(values, argument_name);
+      return;
+    }
+
+    if (size == 0) return;
+
+    if (ndim != 1) {
+      validate_vectorized_argument(values, validate_scalar, argument_name, true);
+      return;
+    }
+
+    auto array_values = nb::cast<nb::list>(values);
+
+    // Numpy array can only have elements of the same type.
+    // The exception is ndarray of type object. Such ndarray can have elements of different types
+    // Type upscaling validation should be managed in scalar function
+    if (is_object_array(argument) || check_all_values == true) {
+      validate_vectorized_argument(values, validate_scalar, argument_name);
+    } else {
+      validate_scalar(array_values[0], argument_name);
+    }
+    return;
+  }
+
+  validate_scalar(argument, argument_name);
+}
+
+inline std::string python_type_name(const nb::object& argument) {
+  return nb::cast<std::string>(argument.attr("__class__").attr("__name__"));
+}
+
+inline void validate_numeric_scalar(const nb::object& argument, const std::string& argument_name) {
+  // bool is a subtype for int in python but it should not be treated as corrent value in this case
+  if (PyBool_Check(argument.ptr())) {
+    throw nb::type_error((argument_name + ": Expected numeric value, got: bool").c_str());
+  }
+
+  if (nb::isinstance<nb::int_>(argument) || nb::isinstance<nb::float_>(argument)) {
+    return;
+  }
+
+  if (is_numpy_scalar(argument)) {
+    return;
+  }
+
+  throw nb::type_error((argument_name + ": Expected numeric value, got: " + python_type_name(argument)).c_str());
 }
 
 #endif

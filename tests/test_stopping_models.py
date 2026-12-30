@@ -46,7 +46,7 @@ def test_model_constants_are_available():
 
 def test_invalid_model(electron_energy_MeV):
     """Test handling of invalid model names."""
-    with pytest.raises(ValueError, match="Unknown model name: invalid_model"):
+    with pytest.raises(ValueError, match="model: Unknown model name: invalid_model"):
         stopping.electron_range(electron_energy_MeV, model="invalid_model")
     with pytest.raises(TypeError):
         stopping.electron_range(electron_energy_MeV, model=None)
@@ -76,6 +76,17 @@ def test_model_enum_is_accepted(electron_energy_MeV):
     assert range_by_enum == range_by_name
 
 
+def test_model_names_are_case_insensitive(electron_energy_MeV):
+    expected = stopping.electron_range(electron_energy_MeV, model="tabata")
+
+    assert stopping.electron_range(electron_energy_MeV, model="TABATA") == expected
+    assert stopping.electron_range(electron_energy_MeV, model="Tabata") == expected
+    assert stopping.model("TABATA") == stopping.model("tabata")
+
+    values = stopping.electron_range([100.0, 100.0], model=["TABATA", 7])
+    np.testing.assert_allclose(values, expected)
+
+
 @pytest.mark.parametrize("model_id", [-1, 0, 1, 9, 99])
 def test_invalid_model_ids_are_rejected(electron_energy_MeV, model_id):
     with pytest.raises(ValueError, match="Invalid electron range model ID"):
@@ -97,6 +108,21 @@ def test_invalid_material_ids_are_rejected(electron_energy_MeV, material):
 def test_invalid_energies_are_rejected(energy):
     with pytest.raises(ValueError, match="energy_MeV"):
         stopping.electron_range(energy)
+
+
+@pytest.mark.parametrize(
+    "energy,kwargs",
+    [
+        ([1.0, -1.0], {}),
+        (np.array([1.0, -1.0]), {}),
+        (np.array([1.0, np.nan]), {}),
+        ([1.0, -1.0], {"cartesian_product": True}),
+    ],
+    ids=["list-negative", "array-negative", "array-nan", "cartesian-list-negative"],
+)
+def test_invalid_energies_in_sequences_are_rejected(energy, kwargs):
+    with pytest.raises(ValueError, match="energy_MeV"):
+        stopping.electron_range(energy, **kwargs)
 
 
 def test_mixed_model_sequences_are_normalized():
@@ -146,3 +172,33 @@ def test_material_independence(electron_energy_MeV, models):
     for model in models:
         ranges = [stopping.electron_range(electron_energy_MeV, material=m, model=model) for m in materials]
         assert all(r > 0 for r in ranges), f"{model} failed with some material"
+
+
+def test_electron_range_validates_vectorized_materials_and_models():
+    materials = np.array([1, 2])
+    models = np.array([7, 8])
+
+    values = stopping.electron_range(100.0, material=materials, model=models)
+    expected = np.array(
+        [
+            stopping.electron_range(100.0, material=int(material), model=int(model))
+            for material, model in zip(materials, models)
+        ]
+    )
+
+    np.testing.assert_allclose(values, expected)
+
+
+def test_electron_range_rejects_invalid_vectorized_model():
+    with pytest.raises(ValueError, match="model: Invalid electron range model ID: 999"):
+        stopping.electron_range(100.0, model=np.array([7, 999]))
+
+
+def test_string_model_arrays_are_rejected_with_dtype_error():
+    with pytest.raises(TypeError, match="model NumPy arrays must have an integer dtype"):
+        stopping.electron_range(100.0, model=np.array(["tabata", "scholz"]))
+
+
+def test_electron_range_rejects_invalid_vectorized_material():
+    with pytest.raises(ValueError, match="material: invalid material ID: 999"):
+        stopping.electron_range(100.0, material=np.array([1, 999]))

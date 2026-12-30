@@ -10,6 +10,7 @@
 
 #include "../wrapper/cartesian_product.h"
 #include "../wrapper/multi_argument.h"
+#include "../wrapper/utils.h"
 
 extern "C" {
 #include "AT_StoppingPower.h"
@@ -188,17 +189,18 @@ nb::object evaluate_stopping_power(const nb::object& energy_MeV, const nb::objec
                                    const nb::object& material, const nb::object& source, bool cartesian_product,
                                    bool allow_bethe_fallback, bool full_output,
                                    StoppingPowerFunction stopping_power_function) {
-  validate_particle_argument(particle);
-  validate_material_argument(material);
+  validate_vectorized_argument(energy_MeV, validate_numeric_scalar, "energy_MeV", true);
+  validate_vectorized_argument(particle, validate_particle_scalar, "particle", true);
+  validate_vectorized_argument(material, validate_material_scalar, "material", true);
+  validate_vectorized_argument(source, validate_stopping_power_source_scalar, "source", true);
 
-  const long requested_source = parse_stopping_power_source(source);
   std::vector<long> resolved_sources;
 
   std::vector<nb::object> arguments_vector;
   arguments_vector.push_back(energy_MeV);
   arguments_vector.push_back(parse_particle_argument(particle));
   arguments_vector.push_back(parse_material_argument(material));
-  arguments_vector.push_back(nb::cast(requested_source));
+  arguments_vector.push_back(parse_stopping_power_source_argument(source));
 
   MultiargumentFunc scalar_function =
       std::bind(stopping_power_scalar, allow_bethe_fallback, full_output, stopping_power_function,
@@ -233,44 +235,3 @@ nb::object stopping_power(const nb::object& energy_MeV, const nb::object& partic
                                  full_output, AT_Stopping_Power_E_MeV_single);
 }
 
-long parse_stopping_power_source(const nb::object& source) {
-  if (nb::isinstance<long>(source)) {
-    long source_id = nb::cast<long>(source);
-    if (source_id < 0 || source_id > 3) {
-      throw std::invalid_argument("Invalid stopping power source ID: " + std::to_string(source_id));
-    }
-    return source_id;
-  } else if (nb::isinstance<StoppingPowerSource>(source)) {
-    return static_cast<long>(nb::cast<StoppingPowerSource>(source));
-  } else if (nb::isinstance<std::string>(source)) {
-    std::string source_str = nb::cast<std::string>(source);
-    std::transform(source_str.begin(), source_str.end(), source_str.begin(),
-                   [](unsigned char c) { return std::tolower(c); });
-
-    if (source_str == "default") {
-      return static_cast<long>(StoppingPowerSource::Default);
-    } else if (source_str == "bethe") {
-      return static_cast<long>(StoppingPowerSource::Bethe);
-    } else if (source_str == "pstar") {
-      return static_cast<long>(StoppingPowerSource::PSTAR);
-    } else if (source_str == "icru") {
-      return static_cast<long>(StoppingPowerSource::ICRU);
-    } else {
-      throw std::invalid_argument("Invalid stopping power source string: " + source_str);
-    }
-  } else {
-    throw std::invalid_argument("Invalid stopping power source type. Must be StoppingPowerSource enum or string.");
-  }
-}
-
-long select_stopping_power_source(long source, long material_no, long particle_no) {
-  if (source != static_cast<long>(StoppingPowerSource::Default)) {
-    return source;
-  }
-
-  if (AT_Stopping_Power_has_data(static_cast<long>(StoppingPowerSource::PSTAR), particle_no, material_no)) {
-    return static_cast<long>(StoppingPowerSource::PSTAR);
-  }
-
-  return static_cast<long>(StoppingPowerSource::Bethe);
-}
