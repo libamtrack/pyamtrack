@@ -138,7 +138,7 @@ inline void validate_material_scalar(const nb::object& argument, const std::stri
   } else if (PyBool_Check(argument.ptr())) {
     throw nb::type_error(
         (argument_name + " must be an int (not bool), a Material, or a list / NumPy array of either").c_str());
-  } else if (nb::isinstance<nb::int_>(argument)) {
+  } else if (nb::isinstance<nb::int_>(argument) || is_numpy_integer_scalar(argument)) {
     id = nb::cast<long>(argument);
   } else {
     throw nb::type_error(
@@ -162,6 +162,11 @@ inline nb::object parse_material_argument(const nb::object& argument) {
 
   if (nb::isinstance<nb::int_>(argument)) {
     return argument;
+  }
+
+  if (is_numpy_integer_scalar(argument)) {
+    // Unwrap to a Python int for the downstream wrappers.
+    return argument.attr("item")();
   }
 
   if (nb::isinstance<nb::list>(argument)) {

@@ -69,6 +69,27 @@ inline bool is_numpy_array(const nb::object& argument) {
   return nb::isinstance(argument, nb::module_::import_("numpy").attr("ndarray"));
 }
 
+// Checks for NumPy scalar types. Only np.float64 is also a Python float
+// (and no NumPy integer is a Python int), so nb::float_/nb::int_ and
+// PyFloat_Check/PyLong_Check miss e.g. np.float32 and np.int64. np.bool_
+// is neither np.integer nor np.floating, so it is excluded here.
+inline bool is_numpy_integer_scalar(const nb::object& argument) {
+  return nb::isinstance(argument, nb::module_::import_("numpy").attr("integer"));
+}
+
+inline bool is_numpy_floating_scalar(const nb::object& argument) {
+  return nb::isinstance(argument, nb::module_::import_("numpy").attr("floating"));
+}
+
+inline bool is_numpy_scalar(const nb::object& argument) {
+  return is_numpy_integer_scalar(argument) || is_numpy_floating_scalar(argument);
+}
+
+// Converts a NumPy scalar to the equivalent Python int/float via .item();
+// every other object is returned unchanged.
+inline nb::object normalize_numpy_scalar(const nb::object& argument) {
+  return is_numpy_scalar(argument) ? argument.attr("item")() : argument;
+}
 
 template <typename ScalarValidatorFunc>
 inline void validate_vectorized_argument(const nb::object& argument, const ScalarValidatorFunc& validate_scalar,
@@ -132,8 +153,7 @@ inline void validate_numeric_scalar(const nb::object& argument, const std::strin
     return;
   }
 
-  auto numpy = nb::module_::import_("numpy");
-  if (nb::isinstance(argument, numpy.attr("integer")) || nb::isinstance(argument, numpy.attr("floating"))) {
+  if (is_numpy_scalar(argument)) {
     return;
   }
 

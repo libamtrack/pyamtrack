@@ -106,9 +106,11 @@ inline std::pair<std::vector<std::vector<nb::object>>, std::vector<size_t>> pars
       array_inputs.push_back(std::move(tmp));
     }
 
-    // 3. Check for scalar
-    else if (nb::isinstance<nb::float_>(argument) || nb::isinstance<nb::int_>(argument)) {
-      array_inputs.push_back({argument});
+    // 3. Check for scalar (including NumPy scalars such as np.float32,
+    // which are not Python float/int; unwrap them to Python scalars).
+    else if (nb::isinstance<nb::float_>(argument) || nb::isinstance<nb::int_>(argument) ||
+             is_numpy_scalar(argument)) {
+      array_inputs.push_back({normalize_numpy_scalar(argument)});
     } else {
       // Handle unsupported types
       throw nb::type_error("Input must be a float, int, list, or NumPy array.");
@@ -163,10 +165,12 @@ inline nb::object wrap_cartesian_product_function(const MultiargumentFunc& func,
   double* results = new double[output_size];
   std::vector<std::variant<double, int>> args(num_inputs);
 
-  auto assign_val = [&](nb::handle val, int j) {
-    if (nb::isinstance<nb::float_>(val)) {
+  auto assign_val = [&](const nb::object& val, int j) {
+    // List elements may still be NumPy scalars (e.g. np.float32), which are
+    // not Python float/int; floating ones must go through double, not int.
+    if (nb::isinstance<nb::float_>(val) || is_numpy_floating_scalar(val)) {
       args[j] = nb::cast<double>(val);
-    } else if (nb::isinstance<nb::int_>(val)) {
+    } else if (nb::isinstance<nb::int_>(val) || is_numpy_integer_scalar(val)) {
       args[j] = nb::cast<int>(val);
     } else {
       throw nb::type_error("All arguments must be int or float at the deepest level.");

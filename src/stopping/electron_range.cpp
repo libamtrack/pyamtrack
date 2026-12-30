@@ -53,7 +53,7 @@ ElectronRangeModel parse_model_scalar(const nb::object& model, const std::string
     return parse_model_name(nb::cast<std::string>(model), argument_name);
   }
 
-  if (nb::isinstance<nb::int_>(model)) {
+  if (nb::isinstance<nb::int_>(model) || is_numpy_integer_scalar(model)) {
     const int model_id = nb::cast<int>(model);
     for (const auto& [name, registered_model] : ELECTRON_RANGE_MODELS) {
       if (static_cast<int>(registered_model) == model_id) {
