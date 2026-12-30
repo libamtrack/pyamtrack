@@ -173,15 +173,20 @@ inline nb::object parse_material_argument(const nb::object& argument) {
     return parsed_values;
   }
 
-  if (nb::isinstance<nb::ndarray<>>(argument)) {
+  if (is_numpy_array(argument)) {
     // Keep the original array so Cartesian-product evaluation preserves its
     // dimensions. Validation above still checks every element recursively.
     validate_vectorized_argument(argument, validate_material_scalar, "material", true);
-    if (nb::cast<nb::ndarray<>>(argument).ndim() == 0) {
+    if (nb::cast<size_t>(argument.attr("ndim")) == 0) {
       // A 0-D array is a scalar in array clothing; unwrap it so the
       // element-wise wrapper does not reject it as a non-1-D array.
       // Recurse so a 0-D array of Material objects is converted to its ID.
       return parse_material_argument(argument.attr("item")());
+    }
+    if (is_object_array(argument)) {
+      // Object arrays cannot go through the DLPack-based wrappers
+      // downstream; convert elementwise (via tolist) instead.
+      return parse_material_argument(argument.attr("tolist")());
     }
     // Views such as arr[::2] or transposes are not C-contiguous and are
     // rejected downstream; materialise a dense copy (no-op if already dense).

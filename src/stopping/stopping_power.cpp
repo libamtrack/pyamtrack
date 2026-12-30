@@ -40,7 +40,7 @@ nb::object parse_stopping_power_source_argument(const nb::object& source) {
     return parsed_values;
   }
 
-  if (nb::isinstance<nb::ndarray<>>(source)) {
+  if (is_numpy_array(source)) {
     if (check_int_dtype(source)) {
       return source;
     }

@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <string>
 
+#include "../wrapper/utils.h"
 #include "particle_to_long.h"
 #include "particles.h"
 
@@ -69,7 +70,7 @@ inline nb::object parse_particle_argument(const nb::object& argument) {
     return parsed_values;
   }
 
-  if (nb::isinstance<nb::ndarray<>>(argument)) {
+  if (is_numpy_array(argument)) {
     return parse_particle_argument(argument.attr("tolist")());
   }
 

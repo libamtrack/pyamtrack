@@ -92,9 +92,22 @@ inline std::pair<std::vector<std::vector<nb::object>>, std::vector<size_t>> pars
       } else {
         process_array<double>(argument, array_inputs, output_shape);
       }
+    }
+    // 2b. DLPack-incompatible arrays (object/unicode dtypes are invisible
+    // to nb::ndarray checks): flatten via Python, recording the shape.
+    else if (is_numpy_array(argument)) {
+      for (auto dim : nb::cast<nb::tuple>(argument.attr("shape"))) {
+        output_shape.push_back(nb::cast<size_t>(dim));
+      }
+      auto flat = nb::cast<nb::list>(argument.attr("ravel")().attr("tolist")());
+      std::vector<nb::object> tmp;
+      tmp.reserve(nb::len(flat));
+      for (auto item : flat) tmp.push_back(nb::cast(item));
+      array_inputs.push_back(std::move(tmp));
+    }
 
-      // 3. Check for scalar
-    } else if (nb::isinstance<nb::float_>(argument) || nb::isinstance<nb::int_>(argument)) {
+    // 3. Check for scalar
+    else if (nb::isinstance<nb::float_>(argument) || nb::isinstance<nb::int_>(argument)) {
       array_inputs.push_back({argument});
     } else {
       // Handle unsupported types

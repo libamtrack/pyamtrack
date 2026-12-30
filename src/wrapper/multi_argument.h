@@ -44,7 +44,22 @@ inline nb::object prepare_array_argument(const nb::object& scalar, std::size_t s
  * @throws std::invalid_argument (ValueError) Propagated unchanged from the wrapped function.
  * @throws std::runtime_error For other errors during processing of 1-D arrays.
  */
-inline nb::object wrap_multiargument_function(const MultiargumentFunc& func, const std::vector<nb::object>& input) {
+inline nb::object wrap_multiargument_function(const MultiargumentFunc& func,
+                                               const std::vector<nb::object>& input_in) {
+  // NumPy arrays with object/unicode dtypes are invisible to the
+  // DLPack-based nb::ndarray checks below; normalize them to lists
+  // (tolist() also unwraps 0-D arrays to scalars).
+  std::vector<nb::object> normalized_input;
+  normalized_input.reserve(input_in.size());
+  for (const auto& argument : input_in) {
+    if (is_numpy_array(argument) && !nb::isinstance<nb::ndarray<>>(argument)) {
+      normalized_input.push_back(argument.attr("tolist")());
+    } else {
+      normalized_input.push_back(argument);
+    }
+  }
+  const std::vector<nb::object>& input = normalized_input;
+
   // Check for scalar types (float or int)
   bool scalars_only = true;
   size_t input_length = 0;  // length of input if it is not a scalar

@@ -280,6 +280,31 @@ def test_validation_errors_name_the_offending_argument():
         proton_models.let_wilkens(DEPTH_CM, ENERGY_MEV, averaging=1)
 
 
+@pytest.mark.parametrize(
+    "averaging",
+    [np.array(["dose", "track"]), np.array(["dose", "track"], dtype=object)],
+    ids=["unicode", "object"],
+)
+def test_let_wilkens_supports_string_averaging_arrays(averaging):
+    values = proton_models.let_wilkens([DEPTH_CM, DEPTH_CM], [ENERGY_MEV, ENERGY_MEV], averaging=averaging)
+    expected = proton_models.let_wilkens([DEPTH_CM, DEPTH_CM], [ENERGY_MEV, ENERGY_MEV], averaging=["dose", "track"])
+
+    np.testing.assert_allclose(values, expected)
+
+
+def test_dose_bortfeld_supports_object_dtype_arrays():
+    water = pyamtrack.materials.water_liquid
+    values = proton_models.dose_bortfeld(
+        DEPTH_CM,
+        FLUENCE_CM2,
+        np.array([ENERGY_MEV, ENERGY_MEV], dtype=object),
+        material=np.array([water, water], dtype=object),
+    )
+    expected = proton_models.dose_bortfeld(DEPTH_CM, FLUENCE_CM2, ENERGY_MEV, material=water)
+
+    np.testing.assert_allclose(values, [expected, expected])
+
+
 def test_proton_models_reject_incompatible_vector_lengths():
     with pytest.raises(ValueError, match="Incompatible lists/arrays size"):
         proton_models.dose_bortfeld(

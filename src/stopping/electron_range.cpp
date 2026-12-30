@@ -77,7 +77,7 @@ void validate_model_argument(const nb::object& argument, const std::string& argu
     return;
   }
 
-  if (nb::isinstance<nb::ndarray<>>(argument)) {
+  if (is_numpy_array(argument)) {
     if (!check_int_dtype(argument)) {
       throw nb::type_error((argument_name + " NumPy arrays must have an integer dtype").c_str());
     }
@@ -98,7 +98,7 @@ nb::object parse_model_argument(const nb::object& model, const std::string& argu
     return parsed_values;
   }
 
-  if (nb::isinstance<nb::ndarray<>>(model)) {
+  if (is_numpy_array(model)) {
     if (!check_int_dtype(model)) {
       throw nb::type_error((argument_name + " NumPy arrays must have an integer dtype").c_str());
     }

@@ -62,6 +62,13 @@ inline bool is_object_array(const nb::object& array) {
              array.attr("dtype").attr("kind")) == "O";
 }
 
+// Python-level NumPy array check. Unlike nb::isinstance<nb::ndarray<>>(),
+// which goes through DLPack and therefore rejects object/unicode dtypes
+// (DLPack has no codes for them), this recognizes every np.ndarray.
+inline bool is_numpy_array(const nb::object& argument) {
+  return nb::isinstance(argument, nb::module_::import_("numpy").attr("ndarray"));
+}
+
 
 template <typename ScalarValidatorFunc>
 inline void validate_vectorized_argument(const nb::object& argument, const ScalarValidatorFunc& validate_scalar,
@@ -76,18 +83,21 @@ inline void validate_vectorized_argument(const nb::object& argument, const Scala
     return;
   }
 
-  if (nb::isinstance<nb::ndarray<>>(argument)) {
-    auto array = nb::cast<nb::ndarray<>>(argument);
+  if (is_numpy_array(argument)) {
+    // ndim/size via Python attributes: nb::cast<nb::ndarray<>>() would go
+    // through DLPack and fail for object/unicode dtypes.
+    const size_t ndim = nb::cast<size_t>(argument.attr("ndim"));
+    const size_t size = nb::cast<size_t>(argument.attr("size"));
     auto values = argument.attr("tolist")();
 
-    if (array.ndim() == 0) {
+    if (ndim == 0) {
       validate_scalar(values, argument_name);
       return;
     }
 
-    if (array.size() == 0) return;
+    if (size == 0) return;
 
-    if (array.ndim() != 1) {
+    if (ndim != 1) {
       validate_vectorized_argument(values, validate_scalar, argument_name, true);
       return;
     }

@@ -49,7 +49,7 @@ nb::object parse_averaging_argument(const nb::object& averaging) {
     return parsed_values;
   }
 
-  if (nb::isinstance<nb::ndarray<>>(averaging)) {
+  if (is_numpy_array(averaging)) {
     if (check_int_dtype(averaging)) {
       return averaging;
     }

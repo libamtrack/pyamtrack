@@ -283,6 +283,27 @@ def test_default_source_falls_back_to_bethe_outside_pstar_range(function):
 
 
 @pytest.mark.parametrize("function", [pyamtrack.stopping.mass_stopping_power, pyamtrack.stopping.stopping_power])
+def test_stopping_power_supports_object_dtype_particle_arrays(function):
+    values = function([100.0, 100.0], particle=np.array([PROTON, CARBON], dtype=object))
+    expected = function([100.0, 100.0], particle=[PROTON, CARBON])
+
+    np.testing.assert_allclose(values, expected)
+
+
+@pytest.mark.parametrize("function", [pyamtrack.stopping.mass_stopping_power, pyamtrack.stopping.stopping_power])
+@pytest.mark.parametrize(
+    "source",
+    [np.array(["pstar", "bethe"]), np.array(["pstar", "bethe"], dtype=object)],
+    ids=["unicode", "object"],
+)
+def test_stopping_power_supports_string_source_arrays(function, source):
+    values = function(100.0, particle=PROTON, source=source, allow_bethe_fallback=True)
+    expected = function(100.0, particle=PROTON, source=["pstar", "bethe"], allow_bethe_fallback=True)
+
+    np.testing.assert_allclose(values, expected)
+
+
+@pytest.mark.parametrize("function", [pyamtrack.stopping.mass_stopping_power, pyamtrack.stopping.stopping_power])
 def test_icru_rejects_helium_energy_above_table_range(function):
     with pytest.raises(ValueError, match="outside the ICRU range"):
         function(250.0 * HELIUM.atomic_weight + 0.001, particle=HELIUM, source="icru")
