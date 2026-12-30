@@ -11,6 +11,10 @@ extern "C" {
 
 
 long parse_stopping_power_source(const nb::object& source, const std::string& argument_name) {
+  if (PyBool_Check(source.ptr())) {
+    throw nb::type_error((argument_name + " must be an integer, string, or StoppingPowerSource (not bool)").c_str());
+  }
+
   if (nb::isinstance<long>(source)) {
     long source_id = nb::cast<long>(source);
     if (source_id < 0 || source_id > 3) {
@@ -36,8 +40,9 @@ long parse_stopping_power_source(const nb::object& source, const std::string& ar
       throw std::invalid_argument(argument_name + ": Invalid stopping power source string: " + source_str);
     }
   } else {
-    throw std::invalid_argument(argument_name +
-                                ": Invalid stopping power source type. Must be StoppingPowerSource enum or string.");
+    throw nb::type_error((argument_name +
+                          ": Invalid stopping power source type. Must be StoppingPowerSource enum, integer, or string.")
+                             .c_str());
   }
 }
 

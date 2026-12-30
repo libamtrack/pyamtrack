@@ -32,6 +32,16 @@ def test_dose_fluence_rejects_invalid_source(func, args, source):
     with pytest.raises(ValueError):
         func(*args, material=1, stopping_power_source=source)
 
+
+@pytest.mark.parametrize("func, args", [
+    (dose_from_fluence, (100.0, PROTON, 1e9)),
+    (fluence_from_dose, (100.0, PROTON, 1.0)),
+])
+@pytest.mark.parametrize("source", [2.0, True])
+def test_dose_fluence_rejects_wrong_source_types(func, args, source):
+    with pytest.raises(TypeError, match="stopping_power_source"):
+        func(*args, material=1, stopping_power_source=source)
+
 def test_beta_from_energy_accepts_energy_array_with_scalar_particle():
     energies = np.array([10.0, 100.0, 200.0])
 

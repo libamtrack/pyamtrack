@@ -23,10 +23,8 @@ using StoppingPowerFunction = double (*)(const long, const double, const long, c
 namespace {
 
 void validate_stopping_power_source_scalar(const nb::object& source, const std::string& argument_name) {
-  if (PyBool_Check(source.ptr())) {
-    throw nb::type_error((argument_name + " must be an integer, string, or StoppingPowerSource (not bool)").c_str());
-  }
-
+  // parse_stopping_power_source rejects bools and wrong types itself, so
+  // direct callers (dose_from_fluence/fluence_from_dose) get the same errors.
   parse_stopping_power_source(source, argument_name);
 }
 
