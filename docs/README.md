@@ -73,7 +73,8 @@ To build and install the project locally, follow these steps:
 5. **Test the Installation**:
    Verify the installation by running:
    ```bash
-   python -c "import pyamtrack; print(pyamtrack.converters.beta_from_energy(150))"
+   python -c "import pyamtrack; print(pyamtrack.converters.beta_from_energy(150, particle=pyamtrack.particles.proton)
+)"
    ```
 
 Expected output:
@@ -114,7 +115,7 @@ python -m build --wheel
 Now you can use `pyamtrack` in your Python scripts:
 ```python
 import pyamtrack
-print(pyamtrack.converters.beta_from_energy(150))
+print(pyamtrack.converters.beta_from_energy(150, particle=pyamtrack.particles.proton))
 ```
 
 ### Building with `cibuildwheel`

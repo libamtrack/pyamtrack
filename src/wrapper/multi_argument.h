@@ -3,6 +3,7 @@
 
 #include <nanobind/nanobind.h>
 
+#include <stdexcept>
 #include <vector>
 
 #include "types.h"
@@ -40,6 +41,7 @@ inline nb::object prepare_array_argument(const nb::object& scalar, std::size_t s
  *
  * @throws nb::type_error  If any input is not a float, int, list, or 1-D NumPy array.
  * @throws nb::value_error If lists/arrays have incompatible lengths.
+ * @throws std::invalid_argument (ValueError) Propagated unchanged from the wrapped function.
  * @throws std::runtime_error For other errors during processing of 1-D arrays.
  */
 inline nb::object wrap_multiargument_function(const MultiargumentFunc& func, const std::vector<nb::object>& input) {
@@ -123,6 +125,8 @@ inline nb::object wrap_multiargument_function(const MultiargumentFunc& func, con
       }
     } catch (const nb::cast_error& e) {
       throw nb::type_error("1-D NumPy array dtype cannot be cast to double or input is not suitable.");
+    } catch (const std::invalid_argument&) {
+      throw;  // Let validation errors surface as ValueError, as in the scalar/Cartesian paths.
     } catch (const std::exception& e) {
       throw std::runtime_error("Error processing 1-D NumPy array: " + std::string(e.what()));
     }

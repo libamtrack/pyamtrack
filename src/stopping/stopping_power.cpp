@@ -16,9 +16,6 @@ extern "C" {
 #include "AT_StoppingPower.h"
 #include "AT_StoppingPowerDataICRU.h"
 #include "AT_StoppingPowerDataPSTAR.h"
-
-extern AT_stopping_power_ICRU_table_struct AT_stopping_power_ICRU_table[2];
-extern PSTAR_data_struct PSTAR_data;
 }
 
 using StoppingPowerFunction = double (*)(const long, const double, const long, const long);
@@ -78,31 +75,29 @@ std::optional<StoppingPowerEnergyBounds> get_stopping_power_energy_bounds(long s
       return std::nullopt;
 
     case static_cast<long>(StoppingPowerSource::PSTAR): {
-      if (material_no < 0 || material_no >= N_PSTAR_MATERIALS ||
-          PSTAR_data.stopping_power_source_data[material_no] == nullptr) {
+      if (!AT_Stopping_Power_has_data(source, particle_no, material_no)) {
         throw std::invalid_argument("PSTAR data is not available for material ID " + std::to_string(material_no));
       }
-      const auto* table = PSTAR_data.stopping_power_source_data[material_no];
-      return StoppingPowerEnergyBounds{table->energy_and_stopping_power[0][0],
-                                       table->energy_and_stopping_power[N_PSTAR_DATAPOINTS - 1][0]};
+
+      const double minimum = AT_PSTAR_E_MeV_u_min(particle_no, material_no);
+      const double maximum = AT_PSTAR_E_MeV_u_max(particle_no, material_no);
+      if (minimum < 0.0 || maximum < 0.0) {
+        throw std::invalid_argument("PSTAR data is not available for material ID " + std::to_string(material_no));
+      }
+      return StoppingPowerEnergyBounds{minimum, maximum};
     }
 
     case static_cast<long>(StoppingPowerSource::ICRU): {
-      if (material_no != Water_Liquid && material_no != Aluminum_Oxide) {
+      if (!AT_Stopping_Power_has_data(source, particle_no, material_no)) {
         throw std::invalid_argument("ICRU data is not available for material ID " + std::to_string(material_no));
       }
 
-      const auto& table = AT_stopping_power_ICRU_table[material_no - 1];
-      const long atomic_number = AT_Z_from_particle_no_single(particle_no);
-      if (atomic_number > 18) {
-        throw std::invalid_argument("ICRU data is not available for particles with atomic number above 18");
+      const double minimum = AT_ICRU_E_MeV_u_min(particle_no, material_no);
+      const double maximum = AT_ICRU_E_MeV_u_max(particle_no, material_no);
+      if (minimum < 0.0 || maximum < 0.0) {
+        throw std::invalid_argument("ICRU data is not available for material ID " + std::to_string(material_no));
       }
-
-      double maximum = table.energy_and_stopping_power[0][table.number_of_data_points - 1];
-      if (atomic_number == 2) {
-        maximum = 250.0;
-      }
-      return StoppingPowerEnergyBounds{table.energy_and_stopping_power[0][0], maximum};
+      return StoppingPowerEnergyBounds{minimum, maximum};
     }
 
     default:
@@ -273,45 +268,3 @@ nb::object stopping_power(const nb::object& energy_MeV, const nb::object& partic
                                  full_output, AT_Stopping_Power_E_MeV_single);
 }
 
-long parse_stopping_power_source(const nb::object& source, const std::string& argument_name) {
-  if (nb::isinstance<long>(source)) {
-    long source_id = nb::cast<long>(source);
-    if (source_id < 0 || source_id > 3) {
-      throw std::invalid_argument(argument_name + ": Invalid stopping power source ID: " + std::to_string(source_id));
-    }
-    return source_id;
-  } else if (nb::isinstance<StoppingPowerSource>(source)) {
-    return static_cast<long>(nb::cast<StoppingPowerSource>(source));
-  } else if (nb::isinstance<std::string>(source)) {
-    std::string source_str = nb::cast<std::string>(source);
-    std::transform(source_str.begin(), source_str.end(), source_str.begin(),
-                   [](unsigned char c) { return std::tolower(c); });
-
-    if (source_str == "default") {
-      return static_cast<long>(StoppingPowerSource::Default);
-    } else if (source_str == "bethe") {
-      return static_cast<long>(StoppingPowerSource::Bethe);
-    } else if (source_str == "pstar") {
-      return static_cast<long>(StoppingPowerSource::PSTAR);
-    } else if (source_str == "icru") {
-      return static_cast<long>(StoppingPowerSource::ICRU);
-    } else {
-      throw std::invalid_argument(argument_name + ": Invalid stopping power source string: " + source_str);
-    }
-  } else {
-    throw std::invalid_argument(argument_name +
-                                ": Invalid stopping power source type. Must be StoppingPowerSource enum or string.");
-  }
-}
-
-long select_stopping_power_source(long source, long material_no, long particle_no) {
-  if (source != static_cast<long>(StoppingPowerSource::Default)) {
-    return source;
-  }
-
-  if (material_no >= Water_Liquid && material_no <= Copper) {
-    return static_cast<long>(StoppingPowerSource::PSTAR);
-  }
-
-  return static_cast<long>(StoppingPowerSource::Bethe);
-}
