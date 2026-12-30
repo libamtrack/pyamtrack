@@ -118,18 +118,19 @@ arguments exposed through nanobind.
 
 ### `pyamtrack.track`
 
-The module is a clean-slate skeleton: only the two functions from the
-libamtrack porting-status documentation are bound, as templates that
-raise `NotImplementedError` until the module is designed and implemented
-from scratch (see the TODOs in `src/track/track_radial.h`):
+Only the two functions from the libamtrack porting-status documentation
+are bound:
 
 - `track_width(energy_MeV, material=1, model="tabata",
-  cartesian_product=False)` — template, not implemented yet.
+  cartesian_product=False)` — maximum delta-electron range in meters;
+  the same quantity as `stopping.electron_range`.
 - `radial_dose(radius_m, energy_MeV_u, particle, material=1,
   model="katz", target="point", rdd_parameters=None,
   electron_range_model=None, source="default",
   cartesian_product=False, allow_bethe_fallback=False)` — template
-  signature, to be finalized during the design; not implemented yet.
+  signature, to be finalized during the design; not implemented yet
+  (raises `NotImplementedError`; see the TODOs in
+  `src/track/track_radial.h`).
 
 `get_ids`, `get_long_names`, `get_names`, `get_acronyms`, and `get_models`
 take no arguments. `Averaging` is an enum, not a function argument, and its

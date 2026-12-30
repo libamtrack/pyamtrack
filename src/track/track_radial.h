@@ -5,17 +5,14 @@
 
 namespace nb = nanobind;
 
-// Track structure module — clean-slate skeleton.
+// Track structure module — the two functions listed in the libamtrack
+// porting-status documentation ("Track Structure Models").
 //
-// This module is intentionally empty of implementation: the declarations
-// and bindings below are templates for the two functions listed in the
-// libamtrack porting-status documentation ("Track Structure Models").
-// The API design (argument names, model/target selection, parameter
-// handling, broadcasting) is to be decided and implemented from scratch
-// on top of these templates; both functions currently raise
-// NotImplementedError (see track_radial.cpp).
+// track_width is implemented (it wraps AT_max_electron_range_m directly).
+// radial_dose is still a skeleton template: its declaration below is a
+// template currently raising NotImplementedError (see track_radial.cpp).
 //
-// TODO(design): finalize the signatures below before implementing:
+// TODO(design): finalize the radial_dose signature before implementing:
 //   - how the radial dose model family and target are selected
 //     (e.g. model="katz"/"geiss"/"cucinotta", target="point"/"site"/"extended"),
 //   - how model-specific parameters (r_min_m, a0_m, d_min_Gy) are passed,
@@ -25,7 +22,14 @@ namespace nb = nanobind;
 /**
  * @brief Maximum delta-electron range (track width) in meters.
  *
- * Template only — not implemented yet.
+ * Wraps AT_max_electron_range_m (AT_ElectronRange.h) — the same libamtrack
+ * call as stopping.electron_range — exposed under the track module per the
+ * libamtrack porting-status documentation ("Track Structure Models").
+ *
+ * @param energy_MeV        Kinetic energy per nucleon in MeV/u (scalar, list, or NumPy array).
+ * @param material          Material ID or Material object (scalar or sequence).
+ * @param model             Electron range model (ElectronRangeModel, name, or ID; scalar or sequence).
+ * @param cartesian_product Whether energy/material/model are combined as a Cartesian product.
  */
 nb::object track_width(const nb::object& energy_MeV, const nb::object& material, const nb::object& model,
                        bool cartesian_product);
