@@ -158,12 +158,7 @@ double stopping_power_scalar(bool allow_bethe_fallback, bool full_output,
   if (source == static_cast<long>(StoppingPowerSource::Bethe) && !allow_bethe_fallback) {
     throw std::invalid_argument("Bethe fallback is not allowed, but the selected source has no tabular data for the material and energy");
   }
-  auto energy_scalar_validator =
-      [&source, &material_no, &particle_no](const nb::object& value, const std::string& argument_name) {
-        validate_numeric_scalar(value, argument_name);
-        validate_stopping_power_energy(nb::cast<double>(value), source, material_no, particle_no);
-      };
-  validate_vectorized_argument(nb::cast(energy_MeV), energy_scalar_validator, "energy_MeV");
+  validate_stopping_power_energy(energy_MeV, source, material_no, particle_no);
 
   double result = stopping_power_function(source, energy_MeV, particle_no, material_no);
   
