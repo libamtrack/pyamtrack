@@ -82,7 +82,7 @@ def test_beta_from_energy_cartesian_product():
     np.testing.assert_allclose(result, expected)
 
 @pytest.mark.xfail(
-    reason="Upstream libamtrack momentum conversion uses inconsistent mass constants: <link-do-zgłoszenia>",
+    reason="Upstream libamtrack momentum conversion uses inconsistent mass constants: https://github.com/libamtrack/library/issues/314",
     strict=True,
 )
 @pytest.mark.parametrize("energy, particle", [(100.0, PROTON), (1200.0, CARBON)])
