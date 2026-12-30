@@ -14,7 +14,7 @@ extern "C" {
 #include "AT_ProtonAnalyticalModels.h"
 }
 
-int parse_averaging_scalar(const nb::object& averaging) {
+int parse_averaging_scalar(const nb::object& averaging, const std::string& argument_name = "averaging") {
   if (nb::isinstance<Averaging>(averaging)) {
     return static_cast<int>(nb::cast<Averaging>(averaging));
   }
@@ -29,14 +29,14 @@ int parse_averaging_scalar(const nb::object& averaging) {
     if (averaging_string == "track") {
       return static_cast<int>(Averaging::Track);
     }
-    throw std::invalid_argument("averaging must be \"dose\" or \"track\", got: " + averaging_string);
+    throw std::invalid_argument(argument_name + " must be \"dose\" or \"track\", got: " + averaging_string);
   }
 
-  throw nb::type_error("averaging must be an Averaging enum value or a string");
+  throw nb::type_error((argument_name + " must be an Averaging enum value or a string").c_str());
 }
 
-void validate_averaging_scalar(const nb::object& averaging) {
-  parse_averaging_scalar(averaging);
+void validate_averaging_scalar(const nb::object& averaging, const std::string& argument_name) {
+  parse_averaging_scalar(averaging, argument_name);
 }
 
 nb::object parse_averaging_argument(const nb::object& averaging) {
@@ -62,11 +62,11 @@ nb::object parse_averaging_argument(const nb::object& averaging) {
 nb::object let_wilkens(const nb::object& depth_cm, const nb::object& energy_MeV,
                        const nb::object& energy_spread_fraction, const nb::object& material,
                        const nb::object& averaging, bool cartesian_product) {
-  validate_vectorized_argument(depth_cm, validate_numeric_scalar, true);
-  validate_vectorized_argument(energy_MeV, validate_numeric_scalar, true);
-  validate_vectorized_argument(energy_spread_fraction, validate_numeric_scalar, true);
-  validate_vectorized_argument(material, validate_material_scalar, true);
-  validate_vectorized_argument(averaging, validate_averaging_scalar, true);
+  validate_vectorized_argument(depth_cm, validate_numeric_scalar, "depth_cm", true);
+  validate_vectorized_argument(energy_MeV, validate_numeric_scalar, "energy_MeV", true);
+  validate_vectorized_argument(energy_spread_fraction, validate_numeric_scalar, "energy_spread_fraction", true);
+  validate_vectorized_argument(material, validate_material_scalar, "material", true);
+  validate_vectorized_argument(averaging, validate_averaging_scalar, "averaging", true);
 
   std::vector<nb::object> arguments_vector;
   arguments_vector.push_back(depth_cm);

@@ -61,7 +61,7 @@ nb::object stopping_power(const nb::object& energy_MeV, const nb::object& partic
                           const nb::object& source, bool cartesian_product, bool allow_bethe_fallback,
                           bool full_output);
 
-long parse_stopping_power_source(const nb::object& source);
+long parse_stopping_power_source(const nb::object& source, const std::string& argument_name = "source");
 
 long select_stopping_power_source(long source, long material_no, long particle_no);
 

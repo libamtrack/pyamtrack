@@ -128,24 +128,24 @@ class Material {
  * @throws std::invalid_argument (ValueError) if a material ID is not in the material table.
  * @throws nb::type_error if the argument is not an int, Material, list, or NumPy array.
  */
-inline void validate_material_scalar(const nb::object& argument) {
+inline void validate_material_scalar(const nb::object& argument, const std::string& argument_name) {
   long id;
 
   if (nb::isinstance<Material>(argument)) {
     id = nb::cast<Material>(argument).id;
   } else if (PyBool_Check(argument.ptr())) {
     throw nb::type_error(
-        "material must be an int (not bool), a Material, or a list / NumPy array of either");
+        (argument_name + " must be an int (not bool), a Material, or a list / NumPy array of either").c_str());
   } else if (nb::isinstance<nb::int_>(argument)) {
     id = nb::cast<long>(argument);
   } else {
     throw nb::type_error(
-        "material must be an int, a Material, or a list / NumPy array of either");
+        (argument_name + " must be an int, a Material, or a list / NumPy array of either").c_str());
   }
 
   if (id < 1 || AT_material_index_from_material_number(id) < 0) {
     throw std::invalid_argument(
-        "invalid material ID: " + std::to_string(id));
+        argument_name + ": invalid material ID: " + std::to_string(id));
   }
 }
 

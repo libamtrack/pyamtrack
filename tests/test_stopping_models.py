@@ -46,7 +46,7 @@ def test_model_constants_are_available():
 
 def test_invalid_model(electron_energy_MeV):
     """Test handling of invalid model names."""
-    with pytest.raises(ValueError, match="Unknown model name: invalid_model"):
+    with pytest.raises(ValueError, match="model: Unknown model name: invalid_model"):
         stopping.electron_range(electron_energy_MeV, model="invalid_model")
     with pytest.raises(TypeError):
         stopping.electron_range(electron_energy_MeV, model=None)
@@ -117,10 +117,10 @@ def test_electron_range_validates_vectorized_materials_and_models():
 
 
 def test_electron_range_rejects_invalid_vectorized_model():
-    with pytest.raises(ValueError, match="Unknown model ID: 999"):
+    with pytest.raises(ValueError, match="model: Unknown model ID: 999"):
         stopping.electron_range(100.0, model=np.array([7, 999]))
 
 
 def test_electron_range_rejects_invalid_vectorized_material():
-    with pytest.raises(ValueError, match="invalid material ID: 999"):
+    with pytest.raises(ValueError, match="material: invalid material ID: 999"):
         stopping.electron_range(100.0, material=np.array([1, 999]))

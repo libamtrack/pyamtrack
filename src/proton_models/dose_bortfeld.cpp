@@ -16,12 +16,12 @@ extern "C" {
 nb::object dose_bortfeld(const nb::object& depth_cm, const nb::object& fluence_cm2, const nb::object& energy_MeV,
                          const nb::object& energy_spread_fraction, const nb::object& material, const nb::object& eps,
                          bool cartesian_product) {
-  validate_vectorized_argument(depth_cm, validate_numeric_scalar, true);
-  validate_vectorized_argument(fluence_cm2, validate_numeric_scalar, true);
-  validate_vectorized_argument(energy_MeV, validate_numeric_scalar, true);
-  validate_vectorized_argument(energy_spread_fraction, validate_numeric_scalar, true);
-  validate_vectorized_argument(eps, validate_numeric_scalar, true);
-  validate_vectorized_argument(material, validate_material_scalar, true);
+  validate_vectorized_argument(depth_cm, validate_numeric_scalar, "depth_cm", true);
+  validate_vectorized_argument(fluence_cm2, validate_numeric_scalar, "fluence_cm2", true);
+  validate_vectorized_argument(energy_MeV, validate_numeric_scalar, "energy_MeV", true);
+  validate_vectorized_argument(energy_spread_fraction, validate_numeric_scalar, "energy_spread_fraction", true);
+  validate_vectorized_argument(eps, validate_numeric_scalar, "eps", true);
+  validate_vectorized_argument(material, validate_material_scalar, "material", true);
 
   std::vector<nb::object> arguments_vector;
   arguments_vector.push_back(depth_cm);

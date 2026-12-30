@@ -28,34 +28,34 @@ int get_model_id(const std::string& model_name) {
   return it->second;
 }
 
-int process_model(const nb::object& model) {
+int process_model(const nb::object& model, const std::string& argument_name = "model") {
   int model_id = 0;
   if (nb::isinstance<nb::str>(model)) {
     std::string model_name = nb::cast<std::string>(model);
     try {
       model_id = get_model_id(model_name);
     } catch (const std::runtime_error& e) {
-      throw nb::value_error(e.what());
+      throw nb::value_error((argument_name + ": " + e.what()).c_str());
     }
   } else if (nb::isinstance<nb::int_>(model)) {
     model_id = nb::cast<int>(model);
   } else {
-    throw nb::type_error("Model argument must be either an integer or a string");
+    throw nb::type_error((argument_name + " must be either an integer or a string").c_str());
   }
   return model_id;
 }
 
-void validate_model_scalar(const nb::object& model) {
+void validate_model_scalar(const nb::object& model, const std::string& argument_name) {
   if (PyBool_Check(model.ptr())) {
-    throw nb::type_error("model must be an integer or a string (not bool)");
+    throw nb::type_error((argument_name + " must be an integer or a string (not bool)").c_str());
   }
 
-  const int model_id = process_model(model);
+  const int model_id = process_model(model, argument_name);
   const bool supported = std::any_of(
       STOPPING_MODELS.begin(), STOPPING_MODELS.end(),
       [model_id](const auto& entry) { return entry.second == model_id; });
   if (!supported) {
-    const std::string message = "Unknown model ID: " + std::to_string(model_id);
+    const std::string message = argument_name + ": Unknown model ID: " + std::to_string(model_id);
     throw nb::value_error(message.c_str());
   }
 }
@@ -82,9 +82,9 @@ nb::object parse_model_argument(const nb::object& model) {
 
 nb::object electron_range(const nb::object& energy_MeV, const nb::object& material, const nb::object& model,
                           const bool cartesian_product) {
-  validate_vectorized_argument(energy_MeV, validate_numeric_scalar, true);
-  validate_vectorized_argument(material, validate_material_scalar, true);
-  validate_vectorized_argument(model, validate_model_scalar, true);
+  validate_vectorized_argument(energy_MeV, validate_numeric_scalar, "energy_MeV", true);
+  validate_vectorized_argument(material, validate_material_scalar, "material", true);
+  validate_vectorized_argument(model, validate_model_scalar, "model", true);
 
   std::vector<nb::object> arguments_vector;
   arguments_vector.push_back(energy_MeV);

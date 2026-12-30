@@ -25,12 +25,12 @@ using StoppingPowerFunction = double (*)(const long, const double, const long, c
 
 namespace {
 
-void validate_stopping_power_source_scalar(const nb::object& source) {
+void validate_stopping_power_source_scalar(const nb::object& source, const std::string& argument_name) {
   if (PyBool_Check(source.ptr())) {
-    throw nb::type_error("source must be an integer, string, or StoppingPowerSource (not bool)");
+    throw nb::type_error((argument_name + " must be an integer, string, or StoppingPowerSource (not bool)").c_str());
   }
 
-  parse_stopping_power_source(source);
+  parse_stopping_power_source(source, argument_name);
 }
 
 nb::object parse_stopping_power_source_argument(const nb::object& source) {
@@ -191,11 +191,12 @@ double stopping_power_scalar(bool allow_bethe_fallback, bool full_output,
   if (source == static_cast<long>(StoppingPowerSource::Bethe) && !allow_bethe_fallback) {
     throw std::invalid_argument("Bethe fallback is not allowed, but the selected source has no tabular data for the material and energy");
   }
-  auto energy_scalar_validator = [&source, &material_no, &particle_no](const nb::object& value) {
-    validate_numeric_scalar(value);
-    validate_stopping_power_energy(nb::cast<double>(value), source, material_no, particle_no);
-  };
-  validate_vectorized_argument(nb::cast(energy_MeV), energy_scalar_validator);
+  auto energy_scalar_validator =
+      [&source, &material_no, &particle_no](const nb::object& value, const std::string& argument_name) {
+        validate_numeric_scalar(value, argument_name);
+        validate_stopping_power_energy(nb::cast<double>(value), source, material_no, particle_no);
+      };
+  validate_vectorized_argument(nb::cast(energy_MeV), energy_scalar_validator, "energy_MeV");
 
   double result = stopping_power_function(source, energy_MeV, particle_no, material_no);
   
@@ -226,10 +227,10 @@ nb::object evaluate_stopping_power(const nb::object& energy_MeV, const nb::objec
                                    const nb::object& material, const nb::object& source, bool cartesian_product,
                                    bool allow_bethe_fallback, bool full_output,
                                    StoppingPowerFunction stopping_power_function) {
-  validate_vectorized_argument(energy_MeV, validate_numeric_scalar, true);
-  validate_vectorized_argument(particle, validate_particle_scalar, true);
-  validate_vectorized_argument(material, validate_material_scalar, true);
-  validate_vectorized_argument(source, validate_stopping_power_source_scalar, true);
+  validate_vectorized_argument(energy_MeV, validate_numeric_scalar, "energy_MeV", true);
+  validate_vectorized_argument(particle, validate_particle_scalar, "particle", true);
+  validate_vectorized_argument(material, validate_material_scalar, "material", true);
+  validate_vectorized_argument(source, validate_stopping_power_source_scalar, "source", true);
 
   std::vector<long> resolved_sources;
 
@@ -272,11 +273,11 @@ nb::object stopping_power(const nb::object& energy_MeV, const nb::object& partic
                                  full_output, AT_Stopping_Power_E_MeV_single);
 }
 
-long parse_stopping_power_source(const nb::object& source) {
+long parse_stopping_power_source(const nb::object& source, const std::string& argument_name) {
   if (nb::isinstance<long>(source)) {
     long source_id = nb::cast<long>(source);
     if (source_id < 0 || source_id > 3) {
-      throw std::invalid_argument("Invalid stopping power source ID: " + std::to_string(source_id));
+      throw std::invalid_argument(argument_name + ": Invalid stopping power source ID: " + std::to_string(source_id));
     }
     return source_id;
   } else if (nb::isinstance<StoppingPowerSource>(source)) {
@@ -295,10 +296,11 @@ long parse_stopping_power_source(const nb::object& source) {
     } else if (source_str == "icru") {
       return static_cast<long>(StoppingPowerSource::ICRU);
     } else {
-      throw std::invalid_argument("Invalid stopping power source string: " + source_str);
+      throw std::invalid_argument(argument_name + ": Invalid stopping power source string: " + source_str);
     }
   } else {
-    throw std::invalid_argument("Invalid stopping power source type. Must be StoppingPowerSource enum or string.");
+    throw std::invalid_argument(argument_name +
+                                ": Invalid stopping power source type. Must be StoppingPowerSource enum or string.");
   }
 }
 

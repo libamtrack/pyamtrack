@@ -258,6 +258,20 @@ def test_let_wilkens_rejects_invalid_averaging_and_material():
         proton_models.let_wilkens(DEPTH_CM, ENERGY_MEV, material=True)
 
 
+def test_validation_errors_name_the_offending_argument():
+    with pytest.raises(TypeError, match="depth_cm: Expected numeric value, got: str"):
+        proton_models.dose_bortfeld([DEPTH_CM, "invalid"], FLUENCE_CM2, ENERGY_MEV)
+
+    with pytest.raises(TypeError, match="eps: Expected numeric value, got: bool"):
+        proton_models.dose_bortfeld(DEPTH_CM, FLUENCE_CM2, ENERGY_MEV, eps=True)
+
+    with pytest.raises(TypeError, match="material must be an int, a Material"):
+        proton_models.dose_bortfeld(DEPTH_CM, FLUENCE_CM2, ENERGY_MEV, material="water_liquid")
+
+    with pytest.raises(TypeError, match="averaging must be an Averaging enum value or a string"):
+        proton_models.let_wilkens(DEPTH_CM, ENERGY_MEV, averaging=1)
+
+
 def test_proton_models_reject_incompatible_vector_lengths():
     with pytest.raises(ValueError, match="Incompatible lists/arrays size"):
         proton_models.dose_bortfeld(
