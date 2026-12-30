@@ -4,6 +4,7 @@
 #include "../particles/particles.h"
 #include "../wrapper/cartesian_product.h"
 #include "../wrapper/multi_argument.h"
+#include "../wrapper/utils.h"
 #include "../wrapper/single_argument.h"
 
 extern "C" {
@@ -11,7 +12,7 @@ extern "C" {
 }
 
 nb::object beta_from_energy(const nb::object energy_MeV, const nb::object particle, const bool cartesian_product) {
-  validate_particle_argument(particle);
+  validate_vectorized_argument(particle, validate_particle_scalar, "particle", true);
 
   std::vector<nb::object> arguments_vector;
   arguments_vector.push_back(energy_MeV);

@@ -5,6 +5,7 @@
 #include "../particles/particles.h"
 #include "../wrapper/cartesian_product.h"
 #include "../wrapper/multi_argument.h"
+#include "../wrapper/utils.h"
 #include "../stopping/stopping_power.h"
 extern "C" {
 #include "AT_PhysicsRoutines.h"
@@ -12,11 +13,11 @@ extern "C" {
 
 nb::object fluence_from_dose(nb::object energy_MeV, nb::object particle, nb::object dose, nb::object material,
                              nb::object stopping_power_source, bool cartesian_product) {
-  validate_material_argument(material);
-  validate_particle_argument(particle);
+  validate_vectorized_argument(material, validate_material_scalar, "material", true);
+  validate_vectorized_argument(particle, validate_particle_scalar, "particle", true);
 
   const long requested_source =
-    parse_stopping_power_source(stopping_power_source);
+    parse_stopping_power_source(stopping_power_source, "stopping_power_source");
 
   std::vector<nb::object> arguments_vector;
 

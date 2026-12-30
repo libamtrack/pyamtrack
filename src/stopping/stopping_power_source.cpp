@@ -10,11 +10,11 @@ extern "C" {
 }
 
 
-long parse_stopping_power_source(const nb::object& source) {
+long parse_stopping_power_source(const nb::object& source, const std::string& argument_name) {
   if (nb::isinstance<long>(source)) {
     long source_id = nb::cast<long>(source);
     if (source_id < 0 || source_id > 3) {
-      throw std::invalid_argument("Invalid stopping power source ID: " + std::to_string(source_id));
+      throw std::invalid_argument(argument_name + ": Invalid stopping power source ID: " + std::to_string(source_id));
     }
     return source_id;
   } else if (nb::isinstance<StoppingPowerSource>(source)) {
@@ -33,10 +33,11 @@ long parse_stopping_power_source(const nb::object& source) {
     } else if (source_str == "icru") {
       return static_cast<long>(StoppingPowerSource::ICRU);
     } else {
-      throw std::invalid_argument("Invalid stopping power source string: " + source_str);
+      throw std::invalid_argument(argument_name + ": Invalid stopping power source string: " + source_str);
     }
   } else {
-    throw std::invalid_argument("Invalid stopping power source type. Must be StoppingPowerSource enum or string.");
+    throw std::invalid_argument(argument_name +
+                                ": Invalid stopping power source type. Must be StoppingPowerSource enum or string.");
   }
 }
 

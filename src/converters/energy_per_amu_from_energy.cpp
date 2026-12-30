@@ -4,13 +4,14 @@
 #include "../particles/particles.h"
 #include "../wrapper/cartesian_product.h"
 #include "../wrapper/multi_argument.h"
+#include "../wrapper/utils.h"
 
 extern "C" {
 #include "AT_PhysicsRoutines.h"
 }
 
 nb::object energy_per_amu_from_energy(nb::object energy_MeV_u, nb::object particle, bool cartesian_product) {
-  validate_particle_argument(particle);
+  validate_vectorized_argument(particle, validate_particle_scalar, "particle", true);
 
   std::vector<nb::object> arguments_vector;
 

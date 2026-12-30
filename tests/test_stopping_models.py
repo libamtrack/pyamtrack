@@ -190,7 +190,7 @@ def test_electron_range_validates_vectorized_materials_and_models():
 
 
 def test_electron_range_rejects_invalid_vectorized_model():
-    with pytest.raises(ValueError, match="model: Unknown model ID: 999"):
+    with pytest.raises(ValueError, match="model: Invalid electron range model ID: 999"):
         stopping.electron_range(100.0, model=np.array([7, 999]))
 
 

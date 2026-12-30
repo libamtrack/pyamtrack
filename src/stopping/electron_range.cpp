@@ -23,13 +23,13 @@ std::vector<std::string> get_models() {
   return names;
 }
 
-ElectronRangeModel parse_model_name(const std::string& model_name) {
+ElectronRangeModel parse_model_name(const std::string& model_name, const std::string& argument_name) {
   std::string normalized_name = model_name;
   std::transform(normalized_name.begin(), normalized_name.end(), normalized_name.begin(),
                  [](unsigned char c) { return std::tolower(c); });
   auto it = ELECTRON_RANGE_MODELS.find(normalized_name);
   if (it == ELECTRON_RANGE_MODELS.end()) {
-    throw std::invalid_argument("Unknown model name: " + model_name);
+    throw std::invalid_argument(argument_name + ": Unknown model name: " + model_name);
   }
   return it->second;
 }
@@ -40,9 +40,9 @@ int get_model_id(const std::string& model_name) {
 
 namespace {
 
-ElectronRangeModel parse_model_scalar(const nb::object& model) {
+ElectronRangeModel parse_model_scalar(const nb::object& model, const std::string& argument_name) {
   if (PyBool_Check(model.ptr())) {
-    throw nb::type_error("model must be an ElectronRangeModel, string, or integer (not bool)");
+    throw nb::type_error((argument_name + " must be an ElectronRangeModel, string, or integer (not bool)").c_str());
   }
 
   if (nb::isinstance<ElectronRangeModel>(model)) {
@@ -50,7 +50,7 @@ ElectronRangeModel parse_model_scalar(const nb::object& model) {
   }
 
   if (nb::isinstance<nb::str>(model)) {
-    return parse_model_name(nb::cast<std::string>(model));
+    return parse_model_name(nb::cast<std::string>(model), argument_name);
   }
 
   if (nb::isinstance<nb::int_>(model)) {
@@ -60,74 +60,60 @@ ElectronRangeModel parse_model_scalar(const nb::object& model) {
         return registered_model;
       }
     }
-    throw std::invalid_argument("Invalid electron range model ID: " + std::to_string(model_id));
+    throw std::invalid_argument(argument_name + ": Invalid electron range model ID: " + std::to_string(model_id));
   }
 
-  throw nb::type_error("model must be an ElectronRangeModel, string, or integer");
+  throw nb::type_error((argument_name + " must be an ElectronRangeModel, string, or integer").c_str());
 }
 
 }  // namespace
 
-void validate_model_argument(const nb::object& argument) {
+void validate_model_argument(const nb::object& argument, const std::string& argument_name) {
   if (nb::isinstance<nb::list>(argument)) {
     const nb::list values = nb::cast<nb::list>(argument);
     for (size_t i = 0; i < values.size(); ++i) {
-      validate_model_argument(values[i]);
+      validate_model_argument(values[i], argument_name);
     }
     return;
   }
 
   if (nb::isinstance<nb::ndarray<>>(argument)) {
     if (!check_int_dtype(argument)) {
-      throw nb::type_error("model NumPy arrays must have an integer dtype");
+      throw nb::type_error((argument_name + " NumPy arrays must have an integer dtype").c_str());
     }
-    validate_model_argument(argument.attr("tolist")());
+    validate_model_argument(argument.attr("tolist")(), argument_name);
     return;
   }
 
-  parse_model_scalar(argument);
+  parse_model_scalar(argument, argument_name);
 }
 
-void validate_model_scalar(const nb::object& model, const std::string& argument_name) {
-  if (PyBool_Check(model.ptr())) {
-    throw nb::type_error((argument_name + " must be an integer or a string (not bool)").c_str());
-  }
-
-  const int model_id = process_model(model, argument_name);
-  const bool supported = std::any_of(
-      STOPPING_MODELS.begin(), STOPPING_MODELS.end(),
-      [model_id](const auto& entry) { return entry.second == model_id; });
-  if (!supported) {
-    const std::string message = argument_name + ": Unknown model ID: " + std::to_string(model_id);
-    throw nb::value_error(message.c_str());
-  }
-}
-
-nb::object parse_model_argument(const nb::object& model) {
+nb::object parse_model_argument(const nb::object& model, const std::string& argument_name) {
   if (nb::isinstance<nb::list>(model)) {
     nb::list values = nb::cast<nb::list>(model);
     nb::list parsed_values;
     for (size_t i = 0; i < values.size(); ++i) {
-      parsed_values.append(parse_model_argument(values[i]));
+      parsed_values.append(parse_model_argument(values[i], argument_name));
     }
     return parsed_values;
   }
 
   if (nb::isinstance<nb::ndarray<>>(model)) {
-    if (check_int_dtype(model)) {
-      return model;
+    if (!check_int_dtype(model)) {
+      throw nb::type_error((argument_name + " NumPy arrays must have an integer dtype").c_str());
     }
-    return parse_model_argument(model.attr("tolist")());
+    validate_model_argument(model.attr("tolist")(), argument_name);
+    return model;
   }
 
-  return nb::cast(process_model(model));
+  return nb::cast(static_cast<int>(parse_model_scalar(model, argument_name)));
 }
 
 nb::object electron_range(const nb::object& energy_MeV, const nb::object& material, const nb::object& model,
                           const bool cartesian_product) {
   validate_vectorized_argument(energy_MeV, validate_numeric_scalar, "energy_MeV", true);
   validate_vectorized_argument(material, validate_material_scalar, "material", true);
-  validate_vectorized_argument(model, validate_model_scalar, "model", true);
+  validate_model_argument(model, "model");
 
   std::vector<nb::object> arguments_vector;
   arguments_vector.push_back(energy_MeV);

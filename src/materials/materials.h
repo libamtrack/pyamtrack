@@ -10,6 +10,8 @@
 #include <string>
 #include <vector>
 
+#include "../wrapper/utils.h"
+
 extern "C" {
 #include "AT_DataMaterial.h"
 }
@@ -174,7 +176,7 @@ inline nb::object parse_material_argument(const nb::object& argument) {
   if (nb::isinstance<nb::ndarray<>>(argument)) {
     // Keep the original array so Cartesian-product evaluation preserves its
     // dimensions. Validation above still checks every element recursively.
-    validate_material_argument(argument);
+    validate_vectorized_argument(argument, validate_material_scalar, "material", true);
     if (nb::cast<nb::ndarray<>>(argument).ndim() == 0) {
       // A 0-D array is a scalar in array clothing; unwrap it so the
       // element-wise wrapper does not reject it as a non-1-D array.
