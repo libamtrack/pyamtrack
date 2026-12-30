@@ -35,9 +35,8 @@ int parse_averaging_scalar(const nb::object& averaging) {
   throw nb::type_error("averaging must be an Averaging enum value or a string");
 }
 
-bool validate_averaging_scalar(const nb::object& averaging) {
+void validate_averaging_scalar(const nb::object& averaging) {
   parse_averaging_scalar(averaging);
-  return true;
 }
 
 nb::object parse_averaging_argument(const nb::object& averaging) {
@@ -63,17 +62,11 @@ nb::object parse_averaging_argument(const nb::object& averaging) {
 nb::object let_wilkens(const nb::object& depth_cm, const nb::object& energy_MeV,
                        const nb::object& energy_spread_fraction, const nb::object& material,
                        const nb::object& averaging, bool cartesian_product) {
-  if (!validate_vectorized_argument(depth_cm, validate_numeric_scalar, true) ||
-      !validate_vectorized_argument(energy_MeV, validate_numeric_scalar, true) ||
-      !validate_vectorized_argument(energy_spread_fraction, validate_numeric_scalar, true)) {
-    throw nb::type_error("numeric arguments must be numbers, lists, or NumPy arrays of numbers");
-  }
-  if (!validate_vectorized_argument(material, validate_material_scalar, true)) {
-    throw nb::type_error("material must be an int, a Material, or a list / NumPy array of either");
-  }
-  if (!validate_vectorized_argument(averaging, validate_averaging_scalar, true)) {
-    throw nb::type_error("averaging must be an Averaging enum value, string, or sequence of them");
-  }
+  validate_vectorized_argument(depth_cm, validate_numeric_scalar, true);
+  validate_vectorized_argument(energy_MeV, validate_numeric_scalar, true);
+  validate_vectorized_argument(energy_spread_fraction, validate_numeric_scalar, true);
+  validate_vectorized_argument(material, validate_material_scalar, true);
+  validate_vectorized_argument(averaging, validate_averaging_scalar, true);
 
   std::vector<nb::object> arguments_vector;
   arguments_vector.push_back(depth_cm);

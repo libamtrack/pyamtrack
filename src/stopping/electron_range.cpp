@@ -45,7 +45,7 @@ int process_model(const nb::object& model) {
   return model_id;
 }
 
-bool validate_model_scalar(const nb::object& model) {
+void validate_model_scalar(const nb::object& model) {
   if (PyBool_Check(model.ptr())) {
     throw nb::type_error("model must be an integer or a string (not bool)");
   }
@@ -58,7 +58,6 @@ bool validate_model_scalar(const nb::object& model) {
     const std::string message = "Unknown model ID: " + std::to_string(model_id);
     throw nb::value_error(message.c_str());
   }
-  return true;
 }
 
 nb::object parse_model_argument(const nb::object& model) {
@@ -83,15 +82,9 @@ nb::object parse_model_argument(const nb::object& model) {
 
 nb::object electron_range(const nb::object& energy_MeV, const nb::object& material, const nb::object& model,
                           const bool cartesian_product) {
-  if (!validate_vectorized_argument(energy_MeV, validate_numeric_scalar, true)) {
-    throw nb::type_error("energy_MeV must be a number, list, or NumPy array of numbers");
-  }
-  if (!validate_vectorized_argument(material, validate_material_scalar, true)) {
-    throw nb::type_error("material must be an int, a Material, or a list / NumPy array of either");
-  }
-  if (!validate_vectorized_argument(model, validate_model_scalar, true)) {
-    throw nb::type_error("model must be an integer or string, list, or NumPy array of either");
-  }
+  validate_vectorized_argument(energy_MeV, validate_numeric_scalar, true);
+  validate_vectorized_argument(material, validate_material_scalar, true);
+  validate_vectorized_argument(model, validate_model_scalar, true);
 
   std::vector<nb::object> arguments_vector;
   arguments_vector.push_back(energy_MeV);

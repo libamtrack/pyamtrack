@@ -34,7 +34,7 @@ def test_stopping_power_rejects_integer_particle_arguments(function):
 
 @pytest.mark.parametrize("function", [pyamtrack.stopping.mass_stopping_power, pyamtrack.stopping.stopping_power])
 def test_stopping_power_rejects_non_numeric_energy(function):
-    with pytest.raises(TypeError, match="energy_MeV must be a number"):
+    with pytest.raises(TypeError, match="Expected numeric value, got: str"):
         function("100.0", particle=PROTON)
 
 

@@ -22,10 +22,10 @@ namespace nb = nanobind;
  * @throws std::invalid_argument (ValueError) if an Ion is missing Z/A.
  * @throws nb::type_error if the argument is not an Ion, list, or NumPy array.
  */
-inline bool validate_particle_scalar(const nb::object& argument) {
+inline void validate_particle_scalar(const nb::object& argument) {
   if (nb::isinstance<Ion>(argument)) {
     particle_to_internal_no(nb::cast<Ion>(argument));
-    return true;
+    return;
   }
 
   if (nb::isinstance<Particle>(argument)) {

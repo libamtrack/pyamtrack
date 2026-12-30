@@ -64,64 +64,70 @@ inline bool is_object_array(const nb::object& array) {
 
 
 template <typename ScalarValidatorFunc>
-inline bool validate_vectorized_argument(
-        const nb::object& argument, 
-        const ScalarValidatorFunc& validate_scalar, 
-        bool check_all_values=false) {
-          
+inline void validate_vectorized_argument(const nb::object& argument, const ScalarValidatorFunc& validate_scalar,
+                                         bool check_all_values = false) {
   if (nb::isinstance<nb::list>(argument)) {
     auto list_values = nb::cast<nb::list>(argument);
 
-    if (list_values.size() == 0) return true;
-    
-    for(size_t i=0; i<list_values.size(); i++) {
+    for (size_t i = 0; i < list_values.size(); i++) {
       nb::object item = nb::cast(list_values[i]);
-      if (!validate_vectorized_argument(item, validate_scalar, check_all_values)) return false;
+      validate_vectorized_argument(item, validate_scalar, check_all_values);
     }
-    return true;
+    return;
   }
 
   if (nb::isinstance<nb::ndarray<>>(argument)) {
     auto array = nb::cast<nb::ndarray<>>(argument);
     auto values = argument.attr("tolist")();
 
-    if (array.ndim() == 0) return validate_scalar(values);
+    if (array.ndim() == 0) {
+      validate_scalar(values);
+      return;
+    }
 
-    if (array.size() == 0) return true;
+    if (array.size() == 0) return;
 
     if (array.ndim() != 1) {
-      return validate_vectorized_argument(values, validate_scalar, true);
+      validate_vectorized_argument(values, validate_scalar, true);
+      return;
     }
 
     auto array_values = nb::cast<nb::list>(values);
 
-    // Numpy array can only have elements of the same type. 
+    // Numpy array can only have elements of the same type.
     // The exception is ndarray of type object. Such ndarray can have elements of different types
     // Type upscaling validation should be managed in scalar function
     if (is_object_array(argument) || check_all_values == true) {
-      return validate_vectorized_argument(values, validate_scalar);
+      validate_vectorized_argument(values, validate_scalar);
     } else {
-      return validate_scalar(array_values[0]);
+      validate_scalar(array_values[0]);
     }
+    return;
   }
 
-  return validate_scalar(argument);
+  validate_scalar(argument);
 }
 
-inline bool validate_numeric_scalar(const nb::object& argument) {
+inline std::string python_type_name(const nb::object& argument) {
+  return nb::cast<std::string>(argument.attr("__class__").attr("__name__"));
+}
+
+inline void validate_numeric_scalar(const nb::object& argument) {
   // bool is a subtype for int in python but it should not be treated as corrent value in this case
   if (PyBool_Check(argument.ptr())) {
-    return false;
+    throw nb::type_error("Expected numeric value, got: bool");
   }
-  
-  if (nb::isinstance<nb::int_>(argument) ||
-      nb::isinstance<nb::float_>(argument)) {
-    return true;
+
+  if (nb::isinstance<nb::int_>(argument) || nb::isinstance<nb::float_>(argument)) {
+    return;
   }
-  
+
   auto numpy = nb::module_::import_("numpy");
-  return nb::isinstance(argument, numpy.attr("integer")) ||
-         nb::isinstance(argument, numpy.attr("floating"));
+  if (nb::isinstance(argument, numpy.attr("integer")) || nb::isinstance(argument, numpy.attr("floating"))) {
+    return;
+  }
+
+  throw nb::type_error(("Expected numeric value, got: " + python_type_name(argument)).c_str());
 }
 
 #endif
