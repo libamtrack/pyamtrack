@@ -17,12 +17,12 @@ long parse_stopping_power_source(const nb::object& source, const std::string& ar
     throw nb::type_error((argument_name + " must be an integer, string, or StoppingPowerSource (not bool)").c_str());
   }
 
-  if (nb::isinstance<long>(source) || is_numpy_integer_scalar(source)) {
-    long source_id = nb::cast<long>(source);
-    if (source_id < 0 || source_id > 3) {
-      throw std::invalid_argument(argument_name + ": Invalid stopping power source ID: " + std::to_string(source_id));
+  if (nb::isinstance<nb::int_>(source) || is_numpy_integer_scalar(source)) {
+    const auto source_id = try_cast_id(source);
+    if (!source_id || *source_id < 0 || *source_id > 3) {
+      throw std::invalid_argument(argument_name + ": Invalid stopping power source ID: " + nb::str(source).c_str());
     }
-    return source_id;
+    return *source_id;
   } else if (nb::isinstance<StoppingPowerSource>(source)) {
     return static_cast<long>(nb::cast<StoppingPowerSource>(source));
   } else if (nb::isinstance<std::string>(source)) {

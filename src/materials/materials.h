@@ -139,7 +139,11 @@ inline void validate_material_scalar(const nb::object& argument, const std::stri
     throw nb::type_error(
         (argument_name + " must be an int (not bool), a Material, or a list / NumPy array of either").c_str());
   } else if (nb::isinstance<nb::int_>(argument) || is_numpy_integer_scalar(argument)) {
-    id = nb::cast<long>(argument);
+    const auto parsed_id = try_cast_id(argument);
+    if (!parsed_id) {
+      throw std::invalid_argument(argument_name + ": invalid material ID: " + nb::str(argument).c_str());
+    }
+    id = *parsed_id;
   } else {
     throw nb::type_error(
         (argument_name + " must be an int, a Material, or a list / NumPy array of either").c_str());

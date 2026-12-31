@@ -5,6 +5,8 @@
 #include <nanobind/nanobind.h>
 #include <nanobind/ndarray.h>
 
+#include <optional>
+#include <stdexcept>
 #include <string>
 #include <variant>
 
@@ -89,6 +91,43 @@ inline bool is_numpy_scalar(const nb::object& argument) {
 // every other object is returned unchanged.
 inline nb::object normalize_numpy_scalar(const nb::object& argument) {
   return is_numpy_scalar(argument) ? argument.attr("item")() : argument;
+}
+
+// Converts a Python or NumPy number to the variant passed to the wrapped
+// functions. Integers that do not fit in int (e.g. fluences above 2.1e9) are
+// stored as double. Throws std::invalid_argument (ValueError) for integers
+// beyond the double range and nb::cast_error for non-numeric values.
+inline std::variant<double, int> to_numeric_variant(const nb::object& value) {
+  if (PyFloat_Check(value.ptr()) || is_numpy_floating_scalar(value)) {
+    return nb::cast<double>(value);
+  }
+
+  int int_value = 0;
+  if (nb::try_cast<int>(value, int_value)) {
+    return int_value;
+  }
+
+  nb::object integer = nb::steal(PyNumber_Index(value.ptr()));
+  if (!integer.is_valid()) {
+    PyErr_Clear();
+    throw nb::cast_error();
+  }
+  const double double_value = PyLong_AsDouble(integer.ptr());
+  if (PyErr_Occurred()) {
+    PyErr_Clear();
+    throw std::invalid_argument("Integer value is too large to be represented as a float");
+  }
+  return double_value;
+}
+
+// Converts an integer ID to long. Returns std::nullopt when it does not fit, so
+// that callers can report it as an invalid ID (ValueError) in their own words.
+inline std::optional<long> try_cast_id(const nb::object& value) {
+  long id = 0;
+  if (nb::try_cast<long>(value, id)) {
+    return id;
+  }
+  return std::nullopt;
 }
 
 // Converts objects nanobind can read as arrays (nb::ndarray<>) but that are

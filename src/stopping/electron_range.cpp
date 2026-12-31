@@ -54,13 +54,13 @@ ElectronRangeModel parse_model_scalar(const nb::object& model, const std::string
   }
 
   if (nb::isinstance<nb::int_>(model) || is_numpy_integer_scalar(model)) {
-    const int model_id = nb::cast<int>(model);
+    const auto model_id = try_cast_id(model);
     for (const auto& [name, registered_model] : ELECTRON_RANGE_MODELS) {
-      if (static_cast<int>(registered_model) == model_id) {
+      if (model_id && static_cast<long>(registered_model) == *model_id) {
         return registered_model;
       }
     }
-    throw std::invalid_argument(argument_name + ": Invalid electron range model ID: " + std::to_string(model_id));
+    throw std::invalid_argument(argument_name + ": Invalid electron range model ID: " + nb::str(model).c_str());
   }
 
   throw nb::type_error((argument_name + " must be an ElectronRangeModel, string, or integer").c_str());

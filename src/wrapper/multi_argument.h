@@ -18,9 +18,10 @@ namespace nb = nanobind;
  * @return        A 1-D nb::ndarray<double> where all elements are equal to `scalar`.
  */
 inline nb::object prepare_array_argument(const nb::object& scalar, std::size_t shape) {
+  const double value = variant_cast<double>(to_numeric_variant(scalar));
   double* results = new double[shape];
   for (std::size_t i = 0; i < shape; i++) {
-    results[i] = nb::cast<double>(scalar);
+    results[i] = value;
   }
 
   nb::capsule owner(results, [](void* p) noexcept { delete[] (double*)p; });
@@ -90,11 +91,7 @@ inline nb::object wrap_multiargument_function(const MultiargumentFunc& func,
     std::vector<std::variant<double, int>> input_casted;
     input_casted.reserve(input.size());
     for (const auto& argument : input) {
-      if (PyFloat_Check(argument.ptr()) || is_numpy_floating_scalar(argument))
-        input_casted.emplace_back(nb::cast<double>(argument));
-      else {
-        input_casted.emplace_back(nb::cast<int>(argument));
-      }
+      input_casted.push_back(to_numeric_variant(argument));
     }
     double result = func(input_casted);
     return nb::cast(result);
@@ -134,13 +131,9 @@ inline nb::object wrap_multiargument_function(const MultiargumentFunc& func,
         for (auto& argument : arguments) {
           if (nb::isinstance<nb::list>(argument)) {
             // List elements are not normalized above, so they may still be
-            // NumPy scalars; floating ones must go through double, not int.
+            // NumPy scalars; to_numeric_variant handles both.
             nb::object item = argument[i];
-            if (PyFloat_Check(item.ptr()) || is_numpy_floating_scalar(item))
-              arguments_vector.emplace_back(nb::cast<double>(item));
-            else {
-              arguments_vector.emplace_back(nb::cast<int>(item));
-            }
+            arguments_vector.push_back(to_numeric_variant(item));
           } else {
             auto array = nb::cast<nb::ndarray<const double, nb::shape<-1>>>(argument);
             arguments_vector.emplace_back(array(i));

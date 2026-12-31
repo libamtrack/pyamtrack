@@ -91,7 +91,10 @@ inline std::pair<std::vector<std::vector<nb::object>>, std::vector<size_t>> pars
     }
     // 2. Check for ndarray
     else if (nb::isinstance<nb::ndarray<>>(argument)) {
-      if (check_int_dtype(argument)) {
+      if (nb::isinstance<nb::ndarray<uint64_t>>(argument)) {
+        // Values above the long long range would wrap to negative numbers.
+        process_array<uint64_t>(argument, array_inputs, output_shape);
+      } else if (check_int_dtype(argument)) {
         process_array<long long>(argument, array_inputs, output_shape);
       } else {
         process_array<double>(argument, array_inputs, output_shape);
@@ -171,11 +174,9 @@ inline nb::object wrap_cartesian_product_function(const MultiargumentFunc& func,
 
   auto assign_val = [&](const nb::object& val, int j) {
     // List elements may still be NumPy scalars (e.g. np.float32), which are
-    // not Python float/int; floating ones must go through double, not int.
-    if (nb::isinstance<nb::float_>(val) || is_numpy_floating_scalar(val)) {
-      args[j] = nb::cast<double>(val);
-    } else if (nb::isinstance<nb::int_>(val) || is_numpy_integer_scalar(val)) {
-      args[j] = nb::cast<int>(val);
+    // not Python float/int; to_numeric_variant handles both.
+    if (nb::isinstance<nb::float_>(val) || nb::isinstance<nb::int_>(val) || is_numpy_scalar(val)) {
+      args[j] = to_numeric_variant(val);
     } else {
       throw nb::type_error("All arguments must be int or float at the deepest level.");
     }
