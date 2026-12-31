@@ -473,20 +473,21 @@ NB_MODULE(track, m) {
       "radial_dose",
       [](const nb::object& radius_m, const nb::object& energy_MeV_u, const nb::object& particle,
          const nb::object& material, const nb::object& model, const nb::object& r_min_m, const nb::object& a0_m,
-         const nb::object& d_min_Gy, const nb::object& electron_range_model, const nb::object& stopping_power_source,
-         bool cartesian_product, bool allow_bethe_fallback) {
-        return radial_dose(radius_m, energy_MeV_u, particle, material, model, r_min_m, a0_m, d_min_Gy,
+         const nb::object& d_min_Gy, const nb::object& inner_radius_m, const nb::object& electron_range_model,
+         const nb::object& stopping_power_source, bool cartesian_product, bool allow_bethe_fallback) {
+        return radial_dose(radius_m, energy_MeV_u, particle, material, model, r_min_m, a0_m, d_min_Gy, inner_radius_m,
                            electron_range_model, stopping_power_source, cartesian_product, allow_bethe_fallback);
       },
       nb::arg("radius_m"), nb::arg("energy_MeV_u"), nb::arg("particle"), nb::kw_only(), nb::arg("material") = 1,
       nb::arg("model") = nb::cast(RadialDoseModel::KatzPoint), nb::arg("r_min_m") = nb::none(),
-      nb::arg("a0_m") = nb::none(), nb::arg("d_min_Gy") = nb::none(), nb::arg("electron_range_model") = nb::none(),
-      nb::arg("stopping_power_source") = nb::str("default"), nb::arg("cartesian_product") = false,
-      nb::arg("allow_bethe_fallback") = false,
+      nb::arg("a0_m") = nb::none(), nb::arg("d_min_Gy") = nb::none(), nb::arg("inner_radius_m") = nb::none(),
+      nb::arg("electron_range_model") = nb::none(), nb::arg("stopping_power_source") = nb::str("default"),
+      nb::arg("cartesian_product") = false, nb::arg("allow_bethe_fallback") = false,
       "Calculate radial dose distribution D(r) in Gy using the selected analytical model.\n"
       "\n"
       "Dispatches to one of the per-model functions radial_dose_katz_*, radial_dose_geiss and\n"
-      "radial_dose_cucinotta_* (all via AT_D_RDD_Gy from libamtrack).\n"
+      "radial_dose_cucinotta_* (all via AT_D_RDD_Gy from libamtrack). With inner_radius_m given it instead\n"
+      "evaluates the libamtrack shell-averaged kernels (KATZ_POINT, GEISS and CUCINOTTA_POINT).\n"
       "\n"
       "Parameters\n"
       "----------\n"
@@ -516,6 +517,15 @@ NB_MODULE(track, m) {
       "    Lower dose floor in Gy; positive doses below it are raised to d_min_Gy (a computed dose of exactly 0\n"
       "    stays 0). Must be >= 0 and finite when given. None\n"
       "    (default) selects the libamtrack default 1e-10. Not used by the Geiss model.\n"
+      "inner_radius_m : float, optional\n"
+      "    Inner radius of the averaged shell in meters. When given, the dose averaged over the shell\n"
+      "    [inner_radius_m, radius_m] is returned instead of the point dose at radius_m (radius_m is then the\n"
+      "    outer radius). Only supported for model=RadialDoseModel.KATZ_POINT, model=RadialDoseModel.GEISS and\n"
+      "    model=RadialDoseModel.CUCINOTTA_POINT; other models raise NotImplementedError. This averaging is\n"
+      "    available only in this unified function, not in the per-model radial_dose_* functions. Must be > 0\n"
+      "    and finite, below every radius_m (outer radius), and within the maximum electron range for every\n"
+      "    configuration; for KATZ_POINT and CUCINOTTA_POINT it must also be at least r_min_m. None (default)\n"
+      "    selects point dose.\n"
       "electron_range_model : str, int or ElectronRangeModel, optional\n"
       "    Electron range model. None (default) selects the selected model's default (Katz: \"waligorski\",\n"
       "    Cucinotta: \"tabata\", Geiss: \"geiss\"). The Katz models only accept \"butts_katz\" (2),\n"
@@ -537,8 +547,9 @@ NB_MODULE(track, m) {
       "Returns\n"
       "-------\n"
       "float or ndarray of float\n"
-      "    Radial dose in Gy. Scalar float when radius_m and all configuration arguments are scalar; otherwise\n"
-      "    an array with configuration axes leading and radius_m last.\n"
+      "    Radial dose in Gy (shell-averaged dose when inner_radius_m is given). Scalar float when radius_m and\n"
+      "    configuration arguments are scalar; otherwise an array with configuration axes leading and radius_m\n"
+      "    last.\n"
       "\n"
       "Raises\n"
       "------\n"
@@ -550,7 +561,11 @@ NB_MODULE(track, m) {
       "    If radius_m is negative or non-finite, energy_MeV_u is not positive and finite, a given model\n"
       "    parameter is invalid, a0_m is not below the maximum electron range for a Katz site configuration,\n"
       "    electron_range_model is incompatible with the Katz models, a material ID is\n"
-      "    invalid, a model parameter not used by the selected model is given, or the stopping-power source\n"
-      "    does not cover a configuration for a stopping-power-dependent model (and Bethe fallback is not\n"
-      "    allowed).");
+      "    invalid, a model parameter not used by the selected model is given, a shell-averaged configuration\n"
+      "    is invalid (inner_radius_m not below an outer radius_m, an outer radius_m beyond the maximum\n"
+      "    electron range, or inner_radius_m below r_min_m for KATZ_POINT/CUCINOTTA_POINT), or the\n"
+      "    stopping-power source does not cover a configuration for a stopping-power-dependent model (and\n"
+      "    Bethe fallback is not allowed).\n"
+      "NotImplementedError\n"
+      "    If inner_radius_m is given with a model other than KATZ_POINT, GEISS or CUCINOTTA_POINT.\n");
 }

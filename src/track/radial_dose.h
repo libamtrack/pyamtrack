@@ -280,6 +280,13 @@ nb::object radial_dose_cucinotta_extended_target(const nb::object& radius_m, con
  *     KATZ_EXTENDED_TARGET, whose doses do not depend on the stopping
  *     power: for them the source is only validated (no tabulated
  *     coverage required) and allow_bethe_fallback has no effect.
+ *   - giving inner_radius_m (only in this unified dispatcher, not in
+ *     the per-model functions) returns the dose averaged over the shell
+ *     [inner_radius_m, radius_m] instead of the point dose at radius_m;
+ *     radius_m is then the outer radius. Only KATZ_POINT, GEISS and
+ *     CUCINOTTA_POINT support shell averaging (libamtrack provides
+ *     shell-averaged kernels for them); the other models raise
+ *     NotImplementedError.
  *
  * @param radius_m Distance from the particle path in meters; the result
  * axis (scalar drops the axis, sequence appends it last).
@@ -295,6 +302,13 @@ nb::object radial_dose_cucinotta_extended_target(const nb::object& radius_m, con
  * @param d_min_Gy Lower dose floor in Gy; positive doses below it are
  * raised to d_min_Gy (a computed dose of exactly 0 stays 0); None selects
  * 1e-10.
+ * @param inner_radius_m Inner radius of the averaged shell in meters;
+ * when given, the dose averaged over [inner_radius_m, radius_m]
+ * (radius_m is the outer radius) is returned instead of the point dose.
+ * None (default) selects point dose. When given it must be positive,
+ * below every radius_m (outer radius) and within the maximum electron
+ * range for every configuration; for KATZ_POINT and CUCINOTTA_POINT it
+ * must also be at least r_min_m.
  * @param electron_range_model Electron range model; None selects the
  * selected model's default.
  * @param stopping_power_source Stopping-power source ("default", "bethe",
@@ -308,10 +322,13 @@ nb::object radial_dose_cucinotta_extended_target(const nb::object& radius_m, con
  * @return Radial dose in Gy, as a float when all inputs are scalar.
  * @throws nb::type_error On unsupported argument types.
  * @throws std::invalid_argument On invalid values.
+ * @throws nb::python_error NotImplementedError when inner_radius_m is
+ * given for a model without a shell-averaged kernel.
  */
 nb::object radial_dose(const nb::object& radius_m, const nb::object& energy_MeV_u, const nb::object& particle,
                        const nb::object& material, const nb::object& model, const nb::object& r_min_m,
-                       const nb::object& a0_m, const nb::object& d_min_Gy, const nb::object& electron_range_model,
-                       const nb::object& stopping_power_source, bool cartesian_product, bool allow_bethe_fallback);
+                       const nb::object& a0_m, const nb::object& d_min_Gy, const nb::object& inner_radius_m,
+                       const nb::object& electron_range_model, const nb::object& stopping_power_source,
+                       bool cartesian_product, bool allow_bethe_fallback);
 
 #endif  // RADIAL_DOSE_H

@@ -6,6 +6,9 @@ model (radial_dose_katz_point, radial_dose_geiss, radial_dose_katz_site,
 radial_dose_cucinotta_point, radial_dose_katz_extended_target,
 radial_dose_cucinotta_extended_target) plus the unified
 `radial_dose(model=...)` dispatcher — wrap libamtrack's AT_D_RDD_Gy.
+The unified dispatcher additionally supports shell-averaged dose
+(`inner_radius_m=...`) for KATZ_POINT, GEISS and CUCINOTTA_POINT via
+libamtrack's shell-averaged kernels.
 """
 
 import numpy as np
@@ -657,3 +660,213 @@ def test_radial_dose_accepts_radial_dose_model_enum(enum_member, function_name):
         track.radial_dose(RADII_M, 100.0, PROTON, model=enum_member),
         call_model(function_name),
     )
+
+
+# --- radial dose: shell-averaged dose (unified dispatcher only) ---
+
+
+def call_shell_averaged(model, radius, inner_radius_m, energy=100.0, particle=PROTON, **kwargs):
+    return track.radial_dose(
+        radius,
+        energy,
+        particle,
+        model=model,
+        inner_radius_m=inner_radius_m,
+        **kwargs,
+    )
+
+
+def numeric_shell_average(point_dose, inner_radius_m, outer_radius_m):
+    radii = np.logspace(np.log10(inner_radius_m), np.log10(outer_radius_m), 20001)
+    dose = point_dose(radii)
+    return 2.0 * np.trapezoid(dose * radii, radii) / (outer_radius_m**2 - inner_radius_m**2)
+
+
+@pytest.mark.parametrize("electron_range_model", ["butts_katz", "waligorski", "edmund"])
+@pytest.mark.parametrize(
+    "inner_radius_m,outer_radius_m",
+    [(1e-8, 1e-7), (1e-9, 3e-7), (5e-7, 9e-7)],
+)
+def test_shell_averaged_katz_point_matches_numerical_integration(electron_range_model, inner_radius_m, outer_radius_m):
+    # d_min_Gy=0 so both sides are the unfloored analytic dose.
+    expected = numeric_shell_average(
+        lambda radii: call_model(
+            "radial_dose_katz_point", radius=radii, d_min_Gy=0.0, electron_range_model=electron_range_model
+        ),
+        inner_radius_m,
+        outer_radius_m,
+    )
+    actual = call_shell_averaged(
+        track.RadialDoseModel.KATZ_POINT,
+        outer_radius_m,
+        inner_radius_m,
+        d_min_Gy=0.0,
+        electron_range_model=electron_range_model,
+    )
+
+    assert actual == pytest.approx(expected, rel=1e-4)
+
+
+@pytest.mark.parametrize(
+    "inner_radius_m,outer_radius_m",
+    [(1e-8, 1e-7), (1e-9, 1e-7), (1e-7, 5e-7)],
+)
+def test_shell_averaged_geiss_matches_numerical_integration(inner_radius_m, outer_radius_m):
+    expected = numeric_shell_average(
+        lambda radii: call_model("radial_dose_geiss", radius=radii),
+        inner_radius_m,
+        outer_radius_m,
+    )
+    actual = call_shell_averaged(track.RadialDoseModel.GEISS, outer_radius_m, inner_radius_m)
+
+    assert actual == pytest.approx(expected, rel=1e-4)
+
+
+@pytest.mark.parametrize(
+    "inner_radius_m,outer_radius_m",
+    [(1e-8, 1e-7), (1e-9, 3e-7), (5e-7, 9e-7)],
+)
+def test_shell_averaged_cucinotta_point_matches_numerical_integration(inner_radius_m, outer_radius_m):
+    # d_min_Gy=0 so both sides are the unfloored analytic dose.
+    expected = numeric_shell_average(
+        lambda radii: call_model("radial_dose_cucinotta_point", radius=radii, d_min_Gy=0.0),
+        inner_radius_m,
+        outer_radius_m,
+    )
+    actual = call_shell_averaged(track.RadialDoseModel.CUCINOTTA_POINT, outer_radius_m, inner_radius_m, d_min_Gy=0.0)
+
+    assert actual == pytest.approx(expected, rel=1e-4)
+
+
+@pytest.mark.parametrize(
+    "model,function_name,extra_kwargs",
+    [
+        (track.RadialDoseModel.KATZ_POINT, "radial_dose_katz_point", {"d_min_Gy": 0.0}),
+        (track.RadialDoseModel.GEISS, "radial_dose_geiss", {}),
+        (track.RadialDoseModel.CUCINOTTA_POINT, "radial_dose_cucinotta_point", {"d_min_Gy": 0.0}),
+    ],
+)
+def test_shell_averaged_thin_shell_recovers_point_dose(model, function_name, extra_kwargs):
+    inner_radius_m = 1e-7
+    actual = call_shell_averaged(model, 1.0001e-7, inner_radius_m, **extra_kwargs)
+    expected = call_model(function_name, radius=inner_radius_m, **extra_kwargs)
+
+    assert actual == pytest.approx(expected, rel=2e-3)
+
+
+def test_shell_averaged_scalar_outer_radius_returns_float():
+    dose = call_shell_averaged(track.RadialDoseModel.GEISS, 2e-7, 1e-8)
+
+    assert isinstance(dose, float)
+    assert np.isfinite(dose) and dose > 0.0
+
+
+def test_shell_averaged_broadcasts_like_point_dose():
+    outer_radii = [2e-7, 5e-7]
+    energies = [50.0, 100.0]
+    dose = call_shell_averaged(track.RadialDoseModel.KATZ_POINT, outer_radii, 1e-8, energy=energies, d_min_Gy=0.0)
+
+    assert dose.shape == (2, 2)
+    for i, energy in enumerate(energies):
+        for j, outer_radius_m in enumerate(outer_radii):
+            assert dose[i, j] == pytest.approx(
+                call_shell_averaged(
+                    track.RadialDoseModel.KATZ_POINT, outer_radius_m, 1e-8, energy=energy, d_min_Gy=0.0
+                ),
+                rel=1e-12,
+            )
+
+
+def test_shell_averaged_defaults_to_point_dose():
+    # inner_radius_m=None (the default) selects point dose.
+    np.testing.assert_array_equal(
+        call_unified(track.RadialDoseModel.KATZ_POINT, inner_radius_m=None),
+        call_model("radial_dose_katz_point"),
+    )
+
+
+@pytest.mark.parametrize(
+    "model",
+    [
+        track.RadialDoseModel.KATZ_SITE,
+        track.RadialDoseModel.KATZ_EXTENDED_TARGET,
+        track.RadialDoseModel.CUCINOTTA_EXTENDED_TARGET,
+    ],
+)
+def test_shell_averaged_rejects_models_without_shell_kernel(model):
+    with pytest.raises(NotImplementedError, match="shell-averaged radial dose is not implemented"):
+        call_shell_averaged(model, 1e-7, 1e-8)
+
+
+@pytest.mark.parametrize("inner_radius_m", [0.0, -1e-8])
+def test_shell_averaged_inner_radius_must_be_positive(inner_radius_m):
+    with pytest.raises(ValueError, match="inner_radius_m must be positive"):
+        call_shell_averaged(track.RadialDoseModel.KATZ_POINT, 1e-7, inner_radius_m)
+
+
+@pytest.mark.parametrize("inner_radius_m", ["not-a-number", True])
+def test_shell_averaged_inner_radius_must_be_numeric(inner_radius_m):
+    with pytest.raises(TypeError, match="inner_radius_m"):
+        call_shell_averaged(track.RadialDoseModel.KATZ_POINT, 1e-7, inner_radius_m)
+
+
+@pytest.mark.parametrize("inner_radius_m", [1e-7, 2e-7])
+def test_shell_averaged_inner_radius_must_be_below_outer_radius(inner_radius_m):
+    with pytest.raises(ValueError, match="must be below every radius_m"):
+        call_shell_averaged(track.RadialDoseModel.KATZ_POINT, 1e-7, inner_radius_m)
+
+
+def test_shell_averaged_outer_radius_beyond_track_width_is_rejected():
+    with pytest.raises(ValueError, match="exceeds the maximum electron range"):
+        call_shell_averaged(track.RadialDoseModel.KATZ_POINT, 1e-2, 1e-8)
+
+
+def test_shell_averaged_inner_radius_beyond_track_width_is_rejected():
+    with pytest.raises(ValueError, match="at or beyond the maximum electron range"):
+        call_shell_averaged(track.RadialDoseModel.GEISS, 2e-7, 1e-7, energy=0.1)
+
+
+@pytest.mark.parametrize(
+    "model",
+    [track.RadialDoseModel.KATZ_POINT, track.RadialDoseModel.CUCINOTTA_POINT],
+)
+def test_shell_averaged_inner_radius_below_r_min_is_rejected(model):
+    with pytest.raises(ValueError, match="below r_min_m"):
+        call_shell_averaged(model, 1e-7, 1e-11)
+
+
+@pytest.mark.parametrize(
+    "model",
+    [track.RadialDoseModel.KATZ_POINT, track.RadialDoseModel.CUCINOTTA_POINT],
+)
+def test_shell_averaged_applies_d_min_floor(model):
+    dose = call_shell_averaged(model, 9e-7, 8e-7, d_min_Gy=1.0)
+
+    assert dose == 1.0
+
+
+def test_shell_averaged_katz_point_does_not_require_tabulated_stopping_power():
+    # Like the point dose, the shell-averaged Katz dose is LET-independent:
+    # an uncovered tabulated source is validated but not demanded.
+    dose = call_shell_averaged(
+        track.RadialDoseModel.KATZ_POINT,
+        1e-8,
+        1e-9,
+        energy=20000.0,
+        stopping_power_source="pstar",
+    )
+
+    assert np.isfinite(dose) and dose > 0.0
+
+
+def test_shell_averaged_geiss_depends_on_stopping_power_source():
+    # The Geiss normalization is LET-derived, so the source matters here.
+    bethe = call_shell_averaged(track.RadialDoseModel.GEISS, 1e-7, 1e-8, stopping_power_source="bethe")
+    pstar = call_shell_averaged(track.RadialDoseModel.GEISS, 1e-7, 1e-8, stopping_power_source="pstar")
+
+    assert bethe != pytest.approx(pstar)
+
+
+def test_per_model_functions_do_not_support_shell_averaging():
+    with pytest.raises(TypeError):
+        track.radial_dose_katz_point(1e-7, 100.0, PROTON, inner_radius_m=1e-8)

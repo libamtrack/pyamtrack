@@ -135,12 +135,16 @@ bound, plus one function per libamtrack radial dose model:
   applicable, with the libamtrack defaults as literal default values).
 - `radial_dose(radius_m, energy_MeV_u, particle, *, material=1,
   model=RadialDoseModel.KATZ_POINT, r_min_m=None, a0_m=None, d_min_Gy=None,
-  electron_range_model=None, stopping_power_source="default",
-  cartesian_product=False, allow_bethe_fallback=False)` — unified
+  inner_radius_m=None, electron_range_model=None,
+  stopping_power_source="default", cartesian_product=False,
+  allow_bethe_fallback=False)` — unified
   dispatcher over the per-model functions. `model` must be a
   `RadialDoseModel` value (strings/integers are rejected) and fully
   determines the target — there is no `target` argument. All arguments
-  after `particle` are keyword-only.
+  after `particle` are keyword-only. With `inner_radius_m` given (only
+  here, not in the per-model functions) it returns the dose averaged
+  over the shell `[inner_radius_m, radius_m]` for `KATZ_POINT`, `GEISS`
+  and `CUCINOTTA_POINT`; other models raise `NotImplementedError`.
 - `RadialDoseModel` — enum of the radial dose models accepted by
   `radial_dose(model=...)`: `KATZ_POINT`, `GEISS`, `KATZ_SITE`,
   `CUCINOTTA_POINT`, `KATZ_EXTENDED_TARGET`, `CUCINOTTA_EXTENDED_TARGET`
@@ -334,7 +338,9 @@ lists the currently bound functions or constructors that use the argument.
 - **Used by:** the `track` radial dose functions.
 - **Units and validation:** Metres; every value must be finite and
   non-negative. A sequence forms the last axis of the result. Radii below the
-  model's lower cut-off give zero dose.
+  model's lower cut-off give zero dose. In `track.radial_dose` with
+  `inner_radius_m` given, `radius_m` is instead the outer shell radius
+  (see `inner_radius_m`).
 
 ### `r_min_m`
 
@@ -375,6 +381,23 @@ lists the currently bound functions or constructors that use the argument.
 - **Units and validation:** Gy; must be non-negative and finite. A computed
   dose of exactly 0 (e.g. beyond the track width or below `r_min_m`) stays 0
   and is not raised to the floor.
+
+### `inner_radius_m`
+
+- **Meaning:** Inner radius of the shell over which the radial dose is
+  averaged.
+- **Type:** Number or `None` (unified `track.radial_dose` only).
+- **Used by:** the unified `track.radial_dose`.
+- **Default:** `None`.
+- **Rules:** When given, the dose averaged over the shell
+  `[inner_radius_m, radius_m]` is returned instead of the point dose
+  (`radius_m` is then the outer radius); only `KATZ_POINT`, `GEISS` and
+  `CUCINOTTA_POINT` support it — other models raise
+  `NotImplementedError`. `None` (default) selects point dose.
+- **Units and validation:** Metres; must be positive and finite, below every
+  `radius_m` (outer radius), and within the maximum electron range for
+  every configuration; for `KATZ_POINT` and `CUCINOTTA_POINT` it must also
+  be at least `r_min_m`.
 
 ### `stopping_power_source`
 

@@ -140,6 +140,12 @@ std::string format_number_g(double value) {
   return buffer;
 }
 
+// Raise the Python NotImplementedError (nanobind has no dedicated type).
+[[noreturn]] void throw_not_implemented(const std::string& message) {
+  PyErr_SetString(PyExc_NotImplementedError, message.c_str());
+  throw nb::python_error();
+}
+
 // --- generic sequence / scalar helpers ---
 
 bool is_number_object(const nb::object& obj) {
@@ -469,11 +475,138 @@ std::vector<double> evaluate_point_dose(const Configuration& config, const Model
   return dose;
 }
 
+// Dose averaged over the shell [inner_radius_m, outer_radius_m] for each
+// outer radius, using the libamtrack shell-averaged kernels directly
+// (AT_RDD_ShellAveraged.h) instead of the AT_D_RDD_Gy point-dose
+// dispatcher. Katz point and Geiss have a kernel for the total dose;
+// Cucinotta point composes its delta and excitation kernels exactly as
+// libamtrack does for the extended-target plateau. The unified
+// radial_dose() rejects the remaining models before reaching this
+// function.
+std::vector<double> evaluate_shell_averaged_dose(const Configuration& config, ModelKind kind, const ModelInfo& spec,
+                                                 const std::array<double, 4>& parameters, double r_min_m, double a0_m,
+                                                 double d_min_Gy, long source_no,
+                                                 const std::vector<double>& outer_radii, double inner_radius_m) {
+  const double r_max_m = AT_max_electron_range_m(config.energy_MeV_u, static_cast<int>(config.material_no),
+                                                 static_cast<int>(config.er_model));
+  if (!(r_max_m > inner_radius_m)) {
+    throw std::invalid_argument("inner_radius_m=" + format_number_g(inner_radius_m) +
+                                " m is at or beyond the maximum electron range " + format_number_g(r_max_m) +
+                                " m for shell-averaged radial dose (" + describe_configuration(config) +
+                                "), which must lie within the track; reduce inner_radius_m or increase energy_MeV_u");
+  }
+  if ((kind == kKatzPoint || kind == kCucinottaPoint) && inner_radius_m < r_min_m) {
+    throw std::invalid_argument("inner_radius_m=" + format_number_g(inner_radius_m) +
+                                " m is below r_min_m=" + format_number_g(r_min_m) +
+                                " m for shell-averaged radial dose (" + describe_configuration(config) +
+                                "); the averaged shell must start at or above the lower integration limit r_min_m");
+  }
+  for (const double outer_radius_m : outer_radii) {
+    if (!(outer_radius_m > inner_radius_m)) {
+      throw std::invalid_argument("inner_radius_m=" + format_number_g(inner_radius_m) +
+                                  " m must be below every radius_m (outer radius) for shell-averaged radial dose, got "
+                                  "radius_m=" +
+                                  format_number_g(outer_radius_m) + " m (" + describe_configuration(config) + ")");
+    }
+    if (outer_radius_m > r_max_m) {
+      throw std::invalid_argument("radius_m=" + format_number_g(outer_radius_m) +
+                                  " m (outer radius) exceeds the maximum electron range " + format_number_g(r_max_m) +
+                                  " m for shell-averaged radial dose (" + describe_configuration(config) +
+                                  "), which must lie within the track; reduce radius_m or increase energy_MeV_u");
+    }
+  }
+
+  std::vector<double> dose(outer_radii.size(), 0.0);
+  if (kind == kKatzPoint) {
+    // The Katz point coefficient does not depend on the stopping power,
+    // mirroring the point-dose model.
+    const double coeff_Gy =
+        AT_RDD_Katz_coeff_Gy_general(config.energy_MeV_u, config.particle_no, config.material_no, config.er_model);
+    if (!std::isfinite(coeff_Gy) || coeff_Gy < 0.0) {
+      throw std::runtime_error(
+          "libamtrack returned an invalid Katz point coefficient for shell-averaged radial dose "
+          "for model '" +
+          std::string(spec.python_name) + "' (" + describe_configuration(config) + ")");
+    }
+    const double alpha = config.er_model == ER_ButtsKatz ? 0.0 : AT_ER_PowerLaw_alpha(config.energy_MeV_u);
+    if (config.er_model != ER_ButtsKatz && (!std::isfinite(alpha) || alpha <= 0.0)) {
+      throw std::runtime_error(
+          "libamtrack returned an invalid electron-range-model alpha for shell-averaged radial "
+          "dose for model '" +
+          std::string(spec.python_name) + "' (" + describe_configuration(config) + ")");
+    }
+    for (size_t i = 0; i < outer_radii.size(); ++i) {
+      double value = config.er_model == ER_ButtsKatz
+                         ? AT_RDD_Katz_LinearER_Daverage_Gy(inner_radius_m, outer_radii[i], r_max_m, coeff_Gy)
+                         : AT_RDD_Katz_PowerLawER_Daverage_Gy(inner_radius_m, outer_radii[i], r_max_m, alpha, coeff_Gy);
+      if (value > 0.0) {
+        value = std::max(value, d_min_Gy);
+      }
+      dose[i] = value;
+    }
+  } else {  // kGeiss or kCucinottaPoint: both normalizations derive from the LET.
+    const double let_MeV_cm2_g =
+        AT_Mass_Stopping_Power_E_MeV_u_single(source_no, config.energy_MeV_u, config.particle_no, config.material_no);
+    if (!std::isfinite(let_MeV_cm2_g) || let_MeV_cm2_g < 0.0) {
+      throw std::runtime_error(
+          "libamtrack returned an invalid mass stopping power for shell-averaged radial dose "
+          "for model '" +
+          std::string(spec.python_name) + "' (" + describe_configuration(config) + ")");
+    }
+    std::array<double, 4> mutable_parameters = parameters;
+    const double precalculated_Gy = AT_RDD_precalculated_constant_Gy(
+        r_max_m, let_MeV_cm2_g, config.energy_MeV_u, config.particle_no, config.material_no, spec.rdd_model,
+        mutable_parameters.data(), config.er_model);
+    if (kind == kCucinottaPoint) {
+      // Total dose = delta average + Cnorm * excitation average, where
+      // the precalculated constant for this model is Cnorm.
+      const double coeff_Gy =
+          AT_RDD_Katz_coeff_Gy_general(config.energy_MeV_u, config.particle_no, config.material_no, config.er_model);
+      const double beta = AT_beta_from_E_single(config.energy_MeV_u);
+      if (!std::isfinite(coeff_Gy) || coeff_Gy < 0.0 || !std::isfinite(beta) || beta <= 0.0 || beta >= 1.0 ||
+          !std::isfinite(precalculated_Gy) || precalculated_Gy <= 0.0) {
+        throw std::runtime_error(
+            "libamtrack returned invalid Cucinotta parameters for shell-averaged radial dose "
+            "for model '" +
+            std::string(spec.python_name) + "' (" + describe_configuration(config) + ")");
+      }
+      for (size_t i = 0; i < outer_radii.size(); ++i) {
+        double value = AT_RDD_Cucinotta_Ddelta_average_Gy(inner_radius_m, outer_radii[i], r_max_m, beta, coeff_Gy) +
+                       precalculated_Gy *
+                           AT_RDD_Cucinotta_Dexc_average_Gy(inner_radius_m, outer_radii[i], r_max_m, beta, coeff_Gy);
+        if (value > 0.0) {
+          value = std::max(value, d_min_Gy);
+        }
+        dose[i] = value;
+      }
+    } else {  // kGeiss: the precalculated constant is the normalization.
+      if (!std::isfinite(precalculated_Gy) || precalculated_Gy < 0.0) {
+        throw std::runtime_error(
+            "libamtrack returned an invalid Geiss normalization for shell-averaged radial dose "
+            "for model '" +
+            std::string(spec.python_name) + "' (" + describe_configuration(config) + ")");
+      }
+      for (size_t i = 0; i < outer_radii.size(); ++i) {
+        dose[i] = AT_RDD_Geiss_average_Gy(inner_radius_m, outer_radii[i], a0_m, r_max_m, precalculated_Gy);
+      }
+    }
+  }
+  for (double value : dose) {
+    if (!std::isfinite(value) || value < 0.0) {
+      throw std::runtime_error(
+          "libamtrack shell-averaged radial dose calculation failed (non-finite or negative "
+          "dose) for model '" +
+          std::string(spec.python_name) + "' (" + describe_configuration(config) + ")");
+    }
+  }
+  return dose;
+}
+
 nb::object radial_dose_impl(ModelKind kind, const nb::object& radius_m, const nb::object& energy_MeV_u,
                             const nb::object& particle, const nb::object& material, double r_min_m, double a0_m,
                             double d_min_Gy, const nb::object& electron_range_model,
-                            const nb::object& stopping_power_source, bool cartesian_product,
-                            bool allow_bethe_fallback) {
+                            const nb::object& stopping_power_source, bool cartesian_product, bool allow_bethe_fallback,
+                            const std::optional<double>& shell_inner_radius_m) {
   const ModelInfo info = get_model_info(kind);
   const std::array<double, 4> parameters = model_parameters(kind, r_min_m, a0_m, d_min_Gy);
   validate_vectorized_argument(radius_m, validate_numeric_scalar, "radius_m", true);
@@ -553,7 +686,11 @@ nb::object radial_dose_impl(ModelKind kind, const nb::object& radius_m, const nb
     if (kind == kKatzSite) {
       validate_katz_site_a0(config, a0_m);
     }
-    const std::vector<double> dose = evaluate_point_dose(config, info, parameters, source_no, radii.radii);
+    const std::vector<double> dose =
+        shell_inner_radius_m.has_value()
+            ? evaluate_shell_averaged_dose(config, kind, info, parameters, r_min_m, a0_m, d_min_Gy, source_no,
+                                           radii.radii, *shell_inner_radius_m)
+            : evaluate_point_dose(config, info, parameters, source_no, radii.radii);
     std::copy(dose.begin(), dose.end(), results.begin() + static_cast<long>(idx) * static_cast<long>(n_points));
   }
 
@@ -678,7 +815,8 @@ nb::object radial_dose_katz_point(const nb::object& radius_m, const nb::object& 
   const double r_min = parse_model_parameter(r_min_m, "r_min_m", 1e-10);
   const double d_min = parse_model_parameter(d_min_Gy, "d_min_Gy", 1e-10);
   return radial_dose_impl(kKatzPoint, radius_m, energy_MeV_u, particle, material, r_min, 0.0, d_min,
-                          electron_range_model, stopping_power_source, cartesian_product, allow_bethe_fallback);
+                          electron_range_model, stopping_power_source, cartesian_product, allow_bethe_fallback,
+                          std::nullopt);
 }
 
 nb::object radial_dose_geiss(const nb::object& radius_m, const nb::object& energy_MeV_u, const nb::object& particle,
@@ -687,7 +825,7 @@ nb::object radial_dose_geiss(const nb::object& radius_m, const nb::object& energ
                              bool allow_bethe_fallback) {
   const double a0 = parse_model_parameter(a0_m, "a0_m", 5e-8);
   return radial_dose_impl(kGeiss, radius_m, energy_MeV_u, particle, material, 0.0, a0, 0.0, electron_range_model,
-                          stopping_power_source, cartesian_product, allow_bethe_fallback);
+                          stopping_power_source, cartesian_product, allow_bethe_fallback, std::nullopt);
 }
 
 nb::object radial_dose_katz_site(const nb::object& radius_m, const nb::object& energy_MeV_u, const nb::object& particle,
@@ -697,7 +835,7 @@ nb::object radial_dose_katz_site(const nb::object& radius_m, const nb::object& e
   const double a0 = parse_model_parameter(a0_m, "a0_m", 5e-8);
   const double d_min = parse_model_parameter(d_min_Gy, "d_min_Gy", 1e-10);
   return radial_dose_impl(kKatzSite, radius_m, energy_MeV_u, particle, material, 0.0, a0, d_min, electron_range_model,
-                          stopping_power_source, cartesian_product, allow_bethe_fallback);
+                          stopping_power_source, cartesian_product, allow_bethe_fallback, std::nullopt);
 }
 
 nb::object radial_dose_cucinotta_point(const nb::object& radius_m, const nb::object& energy_MeV_u,
@@ -708,7 +846,8 @@ nb::object radial_dose_cucinotta_point(const nb::object& radius_m, const nb::obj
   const double r_min = parse_model_parameter(r_min_m, "r_min_m", 5e-11);
   const double d_min = parse_model_parameter(d_min_Gy, "d_min_Gy", 1e-10);
   return radial_dose_impl(kCucinottaPoint, radius_m, energy_MeV_u, particle, material, r_min, 0.0, d_min,
-                          electron_range_model, stopping_power_source, cartesian_product, allow_bethe_fallback);
+                          electron_range_model, stopping_power_source, cartesian_product, allow_bethe_fallback,
+                          std::nullopt);
 }
 
 nb::object radial_dose_katz_extended_target(const nb::object& radius_m, const nb::object& energy_MeV_u,
@@ -721,7 +860,8 @@ nb::object radial_dose_katz_extended_target(const nb::object& radius_m, const nb
   const double a0 = parse_model_parameter(a0_m, "a0_m", 1e-8);
   const double d_min = parse_model_parameter(d_min_Gy, "d_min_Gy", 1e-10);
   return radial_dose_impl(kKatzExtended, radius_m, energy_MeV_u, particle, material, r_min, a0, d_min,
-                          electron_range_model, stopping_power_source, cartesian_product, allow_bethe_fallback);
+                          electron_range_model, stopping_power_source, cartesian_product, allow_bethe_fallback,
+                          std::nullopt);
 }
 
 nb::object radial_dose_cucinotta_extended_target(const nb::object& radius_m, const nb::object& energy_MeV_u,
@@ -734,18 +874,34 @@ nb::object radial_dose_cucinotta_extended_target(const nb::object& radius_m, con
   const double a0 = parse_model_parameter(a0_m, "a0_m", 1e-8);
   const double d_min = parse_model_parameter(d_min_Gy, "d_min_Gy", 1e-10);
   return radial_dose_impl(kCucinottaExtended, radius_m, energy_MeV_u, particle, material, r_min, a0, d_min,
-                          electron_range_model, stopping_power_source, cartesian_product, allow_bethe_fallback);
+                          electron_range_model, stopping_power_source, cartesian_product, allow_bethe_fallback,
+                          std::nullopt);
 }
 
 nb::object radial_dose(const nb::object& radius_m, const nb::object& energy_MeV_u, const nb::object& particle,
                        const nb::object& material, const nb::object& model, const nb::object& r_min_m,
-                       const nb::object& a0_m, const nb::object& d_min_Gy, const nb::object& electron_range_model,
-                       const nb::object& stopping_power_source, bool cartesian_product, bool allow_bethe_fallback) {
+                       const nb::object& a0_m, const nb::object& d_min_Gy, const nb::object& inner_radius_m,
+                       const nb::object& electron_range_model, const nb::object& stopping_power_source,
+                       bool cartesian_product, bool allow_bethe_fallback) {
   const ModelKind kind = select_model_kind(model, r_min_m, a0_m, d_min_Gy);
+  // Giving inner_radius_m selects shell averaging over
+  // [inner_radius_m, radius_m], mirroring the libamtrack Dav(r1, r2)
+  // kernels; it exists only in this unified dispatcher (the per-model
+  // functions always return point dose).
+  std::optional<double> shell_inner_radius_m;
+  if (inner_radius_m.ptr() != Py_None) {
+    if (kind != kKatzPoint && kind != kGeiss && kind != kCucinottaPoint) {
+      throw_not_implemented("shell-averaged radial dose is not implemented for model '" +
+                            std::string(get_model_info(kind).python_name) +
+                            "'; inner_radius_m (shell averaging) is supported only for KATZ_POINT, GEISS and "
+                            "CUCINOTTA_POINT");
+    }
+    shell_inner_radius_m = parse_model_parameter(inner_radius_m, "inner_radius_m", 0.0);
+  }
   // None means the selected model's libamtrack default value.
   const double r_min = parse_model_parameter(r_min_m, "r_min_m", default_r_min_m(kind));
   const double a0 = parse_model_parameter(a0_m, "a0_m", default_a0_m(kind));
   const double d_min = parse_model_parameter(d_min_Gy, "d_min_Gy", 1e-10);
   return radial_dose_impl(kind, radius_m, energy_MeV_u, particle, material, r_min, a0, d_min, electron_range_model,
-                          stopping_power_source, cartesian_product, allow_bethe_fallback);
+                          stopping_power_source, cartesian_product, allow_bethe_fallback, shell_inner_radius_m);
 }
