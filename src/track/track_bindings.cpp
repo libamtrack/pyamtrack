@@ -1,7 +1,7 @@
 #include <nanobind/nanobind.h>
 
 #include "radial_dose.h"
-#include "track_radial.h"
+#include "track_width.h"
 
 namespace nb = nanobind;
 

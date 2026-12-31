@@ -1,4 +1,4 @@
-#include "track_radial.h"
+#include "track_width.h"
 
 #include <cmath>
 #include <stdexcept>
@@ -15,9 +15,7 @@ extern "C" {
 }
 
 // The electron-range model validate/parse helpers are shared with the
-// stopping module (electron_range.h, header-inline in the stopping module). radial_dose() is defined in
-// radial_dose.cpp, together with the per-model radial dose functions and
-// their shared implementation.
+// stopping module (electron_range.h, header-inline in the stopping module).
 
 nb::object track_width(const nb::object& energy_MeV, const nb::object& material, const nb::object& model,
                        bool cartesian_product) {

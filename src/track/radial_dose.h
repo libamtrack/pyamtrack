@@ -1,5 +1,5 @@
-#ifndef TRACK_RADIAL_DOSE_H
-#define TRACK_RADIAL_DOSE_H
+#ifndef RADIAL_DOSE_H
+#define RADIAL_DOSE_H
 
 #include <nanobind/nanobind.h>
 
@@ -11,7 +11,7 @@ namespace nb = nanobind;
  *
  * Only the six analytical models are exposed; RDD_Test (1) and
  * RDD_RadicalDiffusion (8) are not. Values accepted by the unified
- * radial_dose(model=...) dispatcher in track_radial.h.
+ * radial_dose(model=...) dispatcher declared below.
  */
 enum class RadialDoseModel : int {
   KatzPoint = 2,
@@ -35,8 +35,8 @@ enum class RadialDoseModel : int {
  *   - radial_dose_cucinotta_extended_target: RDD_CucinottaExtTarget
  *     (r_min_m, a0_m, d_min_Gy)
  *
- * The unified radial_dose() in track_radial.h dispatches to these models by
- * (model family, target). All functions share one implementation in
+ * The unified radial_dose() declared below dispatches to these models by
+ * its RadialDoseModel value. All functions share one implementation in
  * radial_dose.cpp (parameter handling, radius/configuration broadcasting,
  * stopping-power source resolution, AT_D_RDD_Gy evaluation) behind thin
  * per-model wrappers, in the same way as mass_stopping_power() /
@@ -237,4 +237,55 @@ nb::object radial_dose_cucinotta_extended_target(const nb::object& radius_m, con
                                                  const nb::object& stopping_power_source, bool cartesian_product,
                                                  bool allow_bethe_fallback);
 
-#endif  // TRACK_RADIAL_DOSE_H
+/**
+ * @brief Radial dose distribution D(r) in Gy for a single ion.
+ *
+ * Unified dispatcher over the per-model functions above: the
+ * RadialDoseModel value passed as model selects the corresponding
+ * libamtrack RDD model in AT_D_RDD_Gy (AT_RDD.h). The enum fully
+ * determines the target, so there is no target argument. As decided:
+ *   - model is a RadialDoseModel enum value (default KATZ_POINT);
+ *     string/int models are rejected with TypeError;
+ *   - model-specific parameters are explicit keyword arguments (r_min_m,
+ *     a0_m, d_min_Gy as applicable per model; None means the libamtrack
+ *     default, and parameters the selected model does not use must be
+ *     left at None);
+ *   - the Katz models accept only the electron range models "butts_katz",
+ *     "waligorski" and "edmund" (electron_range_model=None selects the
+ *     family default);
+ *   - energy/particle/material/electron_range_model configurations follow
+ *     elementwise or Cartesian-product broadcasting, with radius_m as the
+ *     trailing result axis; stopping_power_source selects the
+ *     stopping-power data source per configuration (with
+ *     allow_bethe_fallback).
+ *
+ * @param radius_m Distance from the particle path in meters; the result
+ * axis (scalar drops the axis, sequence appends it last).
+ * @param energy_MeV_u Kinetic energy per nucleon in MeV/u.
+ * @param particle Particle (Ion).
+ * @param material Material ID or Material object.
+ * @param model Radial dose model (RadialDoseModel enum value; strings
+ * and integers are rejected). Default: RadialDoseModel::KatzPoint.
+ * @param r_min_m Lower cutoff radius in meters; None selects the
+ * selected model's libamtrack default.
+ * @param a0_m Core/site radius parameter in meters; None selects the
+ * selected model's libamtrack default.
+ * @param d_min_Gy Lower dose cutoff in Gy; None selects 1e-10.
+ * @param electron_range_model Electron range model; None selects the
+ * selected model's default.
+ * @param stopping_power_source Stopping-power source ("default", "bethe",
+ * "pstar" or "icru").
+ * @param cartesian_product Combine sequence configuration axes by
+ * Cartesian product instead of elementwise broadcasting.
+ * @param allow_bethe_fallback Allow the Bethe formula when the selected
+ * tabulated source does not cover a configuration.
+ * @return Radial dose in Gy, as a float when all inputs are scalar.
+ * @throws nb::type_error On unsupported argument types.
+ * @throws std::invalid_argument On invalid values.
+ */
+nb::object radial_dose(const nb::object& radius_m, const nb::object& energy_MeV_u, const nb::object& particle,
+                       const nb::object& material, const nb::object& model, const nb::object& r_min_m,
+                       const nb::object& a0_m, const nb::object& d_min_Gy, const nb::object& electron_range_model,
+                       const nb::object& stopping_power_source, bool cartesian_product, bool allow_bethe_fallback);
+
+#endif  // RADIAL_DOSE_H

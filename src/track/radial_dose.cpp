@@ -15,7 +15,6 @@
 #include "../stopping/electron_range.h"
 #include "../stopping/stopping_power.h"
 #include "../wrapper/utils.h"
-#include "track_radial.h"
 
 extern "C" {
 #include "AT_ElectronRange.h"
