@@ -120,3 +120,38 @@ def test_beta_from_energy_still_rejects_string_energy():
         TypeError, match="energy_MeV: Expected numeric value, got: str"
     ):
         beta_from_energy("100", particle=pyamtrack.particles.proton)
+
+
+@pytest.mark.parametrize("dtype", [np.int32, np.int64, np.uint8, np.float32, np.float64])
+@pytest.mark.parametrize("step", [1, 2])
+def test_elementwise_energy_array_dtypes_match_list_input(dtype, step):
+    energies = np.arange(10, 210, 5, dtype=dtype)[::step]
+
+    result = pyamtrack.stopping.electron_range(energies, 1)
+
+    expected = pyamtrack.stopping.electron_range([float(energy) for energy in energies], 1)
+    np.testing.assert_array_equal(result, expected)
+
+
+@pytest.mark.parametrize("dtype", [np.int32, np.int64, np.uint8])
+def test_elementwise_integer_id_arrays_match_list_input(dtype):
+    energies = np.linspace(10.0, 200.0, 6)
+    materials = [1, 2, 3, 1, 2, 3]
+    sources = [1, 2, 1, 2, 1, 2]
+
+    result = pyamtrack.stopping.stopping_power(
+        energies,
+        pyamtrack.particles.proton,
+        material=np.array(materials, dtype=dtype),
+        source=np.array(sources, dtype=dtype),
+        allow_bethe_fallback=True,
+    )
+
+    expected = pyamtrack.stopping.stopping_power(
+        energies,
+        pyamtrack.particles.proton,
+        material=materials,
+        source=sources,
+        allow_bethe_fallback=True,
+    )
+    np.testing.assert_array_equal(result, expected)
