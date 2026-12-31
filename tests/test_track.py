@@ -34,6 +34,14 @@ KATZ_FUNCTIONS = [
     "radial_dose_katz_extended_target",
 ]
 NON_KATZ_FUNCTIONS = [name for name in RADIAL_DOSE_FUNCTIONS if name not in KATZ_FUNCTIONS]
+# Models whose dose actually depends on the stopping-power source passed to
+# libamtrack: radial_dose_katz_point and radial_dose_katz_extended_target give
+# identical Bethe/PSTAR results, so stopping-power-source tests must use these
+# (and assert that the sources differ) or they prove nothing.
+STOPPING_POWER_SENSITIVE_FUNCTIONS = [
+    "radial_dose_geiss",
+    "radial_dose_cucinotta_point",
+]
 
 MODEL_PARAMETER_KWARGS = {
     "radial_dose_katz_point": ("r_min_m", "d_min_Gy"),
@@ -344,24 +352,46 @@ def test_other_a0_models_are_not_affected_by_katz_site_range_check(name):
     assert np.isfinite(dose)
 
 
-def test_pstar_rejects_energy_outside_table_range():
+@pytest.mark.parametrize("name", STOPPING_POWER_SENSITIVE_FUNCTIONS)
+def test_pstar_and_bethe_differ_for_stopping_power_sensitive_models(name):
+    # Premise of the stopping-power-source tests below: on these models the
+    # selected source reaches libamtrack, so PSTAR and Bethe doses differ
+    # (they are identical for radial_dose_katz_point / katz_extended_target).
+    bethe = call_model(name, stopping_power_source="bethe")
+    pstar = call_model(name, stopping_power_source="pstar")
+
+    assert not np.array_equal(pstar, bethe)
+
+    # "default" prefers PSTAR when it covers the configuration.
+    np.testing.assert_array_equal(call_model(name, stopping_power_source="default"), pstar)
+
+    # ICRU (available for water / proton) is a third, distinct dose.
+    icru = call_model(name, stopping_power_source="icru")
+    assert not np.array_equal(icru, bethe)
+    assert not np.array_equal(icru, pstar)
+
+
+@pytest.mark.parametrize("name", STOPPING_POWER_SENSITIVE_FUNCTIONS)
+def test_pstar_rejects_energy_outside_table_range(name):
     with pytest.raises(ValueError, match="outside the PSTAR range"):
-        call_model("radial_dose_katz_point", energy=20000.0, stopping_power_source="pstar")
+        call_model(name, energy=20000.0, stopping_power_source="pstar")
 
 
-def test_default_source_requires_bethe_fallback_outside_pstar_range():
+@pytest.mark.parametrize("name", STOPPING_POWER_SENSITIVE_FUNCTIONS)
+def test_default_source_requires_bethe_fallback_outside_pstar_range(name):
     with pytest.raises(ValueError, match="Bethe fallback"):
-        call_model("radial_dose_katz_point", energy=20000.0)
+        call_model(name, energy=20000.0)
 
-    np.testing.assert_allclose(
-        call_model("radial_dose_katz_point", energy=20000.0, allow_bethe_fallback=True),
-        call_model("radial_dose_katz_point", energy=20000.0, stopping_power_source="bethe"),
+    np.testing.assert_array_equal(
+        call_model(name, energy=20000.0, allow_bethe_fallback=True),
+        call_model(name, energy=20000.0, stopping_power_source="bethe"),
     )
 
 
-def test_icru_rejects_unsupported_material():
+@pytest.mark.parametrize("name", STOPPING_POWER_SENSITIVE_FUNCTIONS)
+def test_icru_rejects_unsupported_material(name):
     with pytest.raises(ValueError, match="ICRU"):
-        call_model("radial_dose_katz_point", material=24, stopping_power_source="icru")
+        call_model(name, material=24, stopping_power_source="icru")
 
 
 @pytest.mark.parametrize("particle", [1001, pyamtrack.particles.from_string("electron"), True])
@@ -475,13 +505,25 @@ def test_track_width_rejects_invalid_materials(material):
         track.track_width(100.0, material, "waligorski")
 
 
-def test_stopping_power_source_enum_is_accepted():
-    expected = call_model("radial_dose_katz_point", stopping_power_source="bethe")
-    actual = call_model(
-        "radial_dose_katz_point",
-        stopping_power_source=pyamtrack.stopping.StoppingPowerSource.BETHE,
-    )
-    np.testing.assert_array_equal(actual, expected)
+@pytest.mark.parametrize("name", STOPPING_POWER_SENSITIVE_FUNCTIONS)
+@pytest.mark.parametrize(
+    "enum_member,source_name",
+    [
+        (pyamtrack.stopping.StoppingPowerSource.BETHE, "bethe"),
+        (pyamtrack.stopping.StoppingPowerSource.PSTAR, "pstar"),
+        (pyamtrack.stopping.StoppingPowerSource.ICRU, "icru"),
+        (pyamtrack.stopping.StoppingPowerSource.DEFAULT, "default"),
+    ],
+)
+def test_stopping_power_source_enum_is_accepted(name, enum_member, source_name):
+    actual = call_model(name, stopping_power_source=enum_member)
+    np.testing.assert_array_equal(actual, call_model(name, stopping_power_source=source_name))
+
+    # The enum must actually select that source, not merely be accepted and
+    # ignored: on a stopping-power-sensitive model it differs from another
+    # source's dose (PSTAR for BETHE, Bethe for the rest).
+    other_source = "pstar" if source_name == "bethe" else "bethe"
+    assert not np.array_equal(actual, call_model(name, stopping_power_source=other_source))
 
 
 def test_radial_dose_model_enum_members_and_values():
