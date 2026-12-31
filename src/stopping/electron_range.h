@@ -6,10 +6,14 @@
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/vector.h>
 
+#include <algorithm>
+#include <cctype>
 #include <map>
 #include <stdexcept>
+#include <string>
 
 #include "../materials/materials.h"
+#include "../wrapper/utils.h"
 
 namespace nb = nanobind;
 
@@ -51,20 +55,95 @@ std::vector<std::string> get_models();
  * @return ElectronRangeModel The selected model.
  * @throws std::invalid_argument If the model name is not found.
  */
-ElectronRangeModel parse_model_name(const std::string& model_name, const std::string& argument_name = "model");
+inline ElectronRangeModel parse_model_name(const std::string& model_name, const std::string& argument_name = "model") {
+  std::string normalized_name = model_name;
+  std::transform(normalized_name.begin(), normalized_name.end(), normalized_name.begin(),
+                 [](unsigned char c) { return std::tolower(c); });
+  const auto it = ELECTRON_RANGE_MODELS.find(normalized_name);
+  if (it == ELECTRON_RANGE_MODELS.end()) {
+    throw std::invalid_argument(argument_name + ": Unknown model name: " + model_name);
+  }
+  return it->second;
+}
 
 /**
  * @brief Convert a model name to its corresponding numerical ID.
  *
  * This preserves the existing Python model(name) API.
  */
-int get_model_id(const std::string& model_name);
+inline int get_model_id(const std::string& model_name) {
+  return static_cast<int>(parse_model_name(model_name));
+}
 
 /**
  * @brief Validate and normalize a scalar, list, or integer NumPy-array model argument.
  */
-void validate_model_argument(const nb::object& argument, const std::string& argument_name = "model");
-nb::object parse_model_argument(const nb::object& argument, const std::string& argument_name = "model");
+inline ElectronRangeModel parse_model_scalar(const nb::object& model, const std::string& argument_name) {
+  if (PyBool_Check(model.ptr())) {
+    throw nb::type_error((argument_name + " must be an ElectronRangeModel, string, or integer (not bool)").c_str());
+  }
+
+  if (nb::isinstance<ElectronRangeModel>(model)) {
+    return nb::cast<ElectronRangeModel>(model);
+  }
+
+  if (nb::isinstance<nb::str>(model)) {
+    return parse_model_name(nb::cast<std::string>(model), argument_name);
+  }
+
+  if (nb::isinstance<nb::int_>(model) || is_numpy_integer_scalar(model)) {
+    const int model_id = nb::cast<int>(model);
+    for (const auto& [name, registered_model] : ELECTRON_RANGE_MODELS) {
+      if (static_cast<int>(registered_model) == model_id) {
+        return registered_model;
+      }
+    }
+    throw std::invalid_argument(argument_name + ": Invalid electron range model ID: " + std::to_string(model_id));
+  }
+
+  throw nb::type_error((argument_name + " must be an ElectronRangeModel, string, or integer").c_str());
+}
+
+inline void validate_model_argument(const nb::object& argument, const std::string& argument_name = "model") {
+  if (nb::isinstance<nb::list>(argument)) {
+    const nb::list values = nb::cast<nb::list>(argument);
+    for (size_t i = 0; i < values.size(); ++i) {
+      validate_model_argument(values[i], argument_name);
+    }
+    return;
+  }
+
+  if (is_numpy_array(argument)) {
+    if (!check_int_dtype(argument)) {
+      throw nb::type_error((argument_name + " NumPy arrays must have an integer dtype").c_str());
+    }
+    validate_model_argument(argument.attr("tolist")(), argument_name);
+    return;
+  }
+
+  parse_model_scalar(argument, argument_name);
+}
+
+inline nb::object parse_model_argument(const nb::object& argument, const std::string& argument_name = "model") {
+  if (nb::isinstance<nb::list>(argument)) {
+    const nb::list values = nb::cast<nb::list>(argument);
+    nb::list parsed_values;
+    for (size_t i = 0; i < values.size(); ++i) {
+      parsed_values.append(parse_model_argument(values[i], argument_name));
+    }
+    return parsed_values;
+  }
+
+  if (is_numpy_array(argument)) {
+    if (!check_int_dtype(argument)) {
+      throw nb::type_error((argument_name + " NumPy arrays must have an integer dtype").c_str());
+    }
+    validate_model_argument(argument.attr("tolist")(), argument_name);
+    return argument;
+  }
+
+  return nb::cast(static_cast<int>(parse_model_scalar(argument, argument_name)));
+}
 
 /**
  * @brief Calculate the maximum electron range in a material.

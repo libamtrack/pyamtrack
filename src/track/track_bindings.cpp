@@ -7,10 +7,9 @@ namespace nb = nanobind;
 
 // Track structure module — the two functions from the libamtrack
 // porting-status documentation ("Track Structure Models") are bound here:
-// track_width (implemented) and radial_dose (unified dispatcher), plus one
-// function per libamtrack RDD model (see radial_dose.h). The radial dose
-// functions are skeleton templates that raise NotImplementedError until
-// the shared implementation lands behind them.
+// track_width (wraps AT_max_electron_range_m) and radial_dose (unified
+// dispatcher over the per-model radial dose functions in radial_dose.h,
+// which wrap the libamtrack AT_D_RDD_Gy dispatcher).
 
 NB_MODULE(track, m) {
   m.doc() = "Functions for calculating track structure and radial dose distributions.";
@@ -56,210 +55,477 @@ NB_MODULE(track, m) {
               If the input energy is negative or non-finite, or the model/material ID is invalid.
       )pbdoc");
 
-  // Per-model radial dose functions (outline stage: all raise
-  // NotImplementedError until the shared implementation lands).
-  m.def("radial_dose_katz_point", &radial_dose_katz_point, nb::arg("radius_m"), nb::arg("energy_MeV_u"),
-        nb::arg("particle"), nb::arg("material") = 1, nb::arg("r_min_m") = nb::none(), nb::arg("d_min_Gy") = nb::none(),
-        nb::arg("electron_range_model") = nb::none(), nb::arg("stopping_power_source") = "default",
-        nb::arg("cartesian_product") = false, nb::arg("allow_bethe_fallback") = false,
-        R"pbdoc(
-          Calculate the radial dose distribution D(r) in Gy for a single ion
-          with Katz' point target model (libamtrack RDD_KatzPoint).
+  // Per-model radial dose functions (six analytical models, point dose).
+  // Parameters common to all of them: radius_m is the result axis (scalar
+  // radius drops the axis), energy_MeV_u / particle / material /
+  // electron_range_model are broadcast configuration axes (elementwise by
+  // default, Cartesian product when cartesian_product=True).
 
-          Parameters
-          ----------
-          radius_m : float, list[float] or 1-D numpy array
-              Radial distance(s) from the ion path in meters. A sequence
-              forms the last axis of the result; a scalar drops that axis.
-          energy_MeV_u : float or array_like
-              Kinetic energy per nucleon in MeV/u.
-          particle : Ion, list[Ion], or NumPy object array of Ion
-              The ion. Elementary particles are not supported.
-          material : int, Material, list[int | Material], or numpy int array, optional
-              Either a material ID or a Material object. Defaults to 1 (liquid water).
-          r_min_m : float or None, optional
-              Lower integration limit in meters. ``None`` (default) uses
-              the libamtrack default of 1e-10.
-          d_min_Gy : float or None, optional
-              Lower dose cut-off in Gy. ``None`` (default) uses the
-              libamtrack default of 1e-10.
-          electron_range_model : str, int, ElectronRangeModel, sequence thereof, or None, optional
-              Delta-electron range model. ``None`` selects "waligorski".
-              Only "butts_katz", "waligorski" and "edmund" are accepted.
-          stopping_power_source : str or int, optional
-              Stopping-power data source: "default", "bethe", "pstar" or
-              "icru" (case-insensitive), or IDs 0-3. Default: "default".
-          cartesian_product : bool, optional
-              If True, combine all combinations of the sequence configuration
-              arguments. Default: False (elementwise with scalar broadcasting).
-          allow_bethe_fallback : bool, optional
-              If True, fall back to the Bethe formula when the requested
-              stopping-power source has no data for a configuration. Default: False.
+  m.def(
+      "radial_dose_katz_point",
+      [](const nb::object& radius_m, const nb::object& energy_MeV_u, const nb::object& particle,
+         const nb::object& material, const nb::object& r_min_m, const nb::object& d_min_Gy,
+         const nb::object& electron_range_model, const nb::object& stopping_power_source, bool cartesian_product,
+         bool allow_bethe_fallback) {
+        return radial_dose_katz_point(radius_m, energy_MeV_u, particle, material, r_min_m, d_min_Gy,
+                                      electron_range_model, stopping_power_source, cartesian_product,
+                                      allow_bethe_fallback);
+      },
+      nb::arg("radius_m"), nb::arg("energy_MeV_u"), nb::arg("particle"), nb::arg("material") = 1,
+      nb::arg("r_min_m") = 1e-10, nb::arg("d_min_Gy") = 1e-10, nb::arg("electron_range_model") = nb::none(),
+      nb::arg("stopping_power_source") = nb::str("default"), nb::arg("cartesian_product") = false,
+      nb::arg("allow_bethe_fallback") = false,
+      "Calculate radial dose distribution D(r) in Gy using Katz' point target model.\n"
+      "\n"
+      "Wraps RDD_KatzPoint via AT_D_RDD_Gy from libamtrack.\n"
+      "\n"
+      "Parameters\n"
+      "----------\n"
+      "radius_m : float or array_like of float\n"
+      "    Distance from the particle path in meters. Scalar or 1-D sequence (list, tuple or 1-D NumPy array).\n"
+      "    Must be finite and >= 0. Below r_min_m the dose is 0. This is the result axis: scalar radius drops\n"
+      "    the axis, sequence radius appends it as the last axis.\n"
+      "energy_MeV_u : float or array_like of float\n"
+      "    Kinetic energy per nucleon in MeV/u. Scalar or broadcastable sequence; must be > 0 and finite.\n"
+      "particle : Ion or array_like of Ion\n"
+      "    Particle. Scalar or broadcastable sequence.\n"
+      "material : int, Material or array_like\n"
+      "    Material ID or Material object. Scalar or broadcastable sequence. Default: 1 (water).\n"
+      "r_min_m : float\n"
+      "    Lower cutoff radius in meters. Must be > 0 and finite. Default: 1e-10.\n"
+      "d_min_Gy : float\n"
+      "    Lower dose cutoff in Gy; smaller doses are reported as 0. Must be >= 0 and finite. Default: 1e-10.\n"
+      "electron_range_model : str, int or ElectronRangeModel, optional\n"
+      "    Electron range model. None (default) selects the Katz default \"waligorski\". The Katz models only\n"
+      "    accept \"butts_katz\" (2), \"waligorski\" (3) and \"edmund\" (6).\n"
+      "stopping_power_source : str or StoppingPowerSource\n"
+      "    Stopping-power source: \"default\", \"bethe\", \"pstar\" or \"icru\" (case-insensitive), or a\n"
+      "    StoppingPowerSource value. Default: \"default\" (PSTAR when it covers the configuration, Bethe\n"
+      "    otherwise, which requires allow_bethe_fallback=True).\n"
+      "cartesian_product : bool\n"
+      "    If True, sequence configuration axes are combined by Cartesian product instead of elementwise\n"
+      "    broadcasting. Default: False.\n"
+      "allow_bethe_fallback : bool\n"
+      "    Allow falling back to the Bethe formula when the selected tabulated source (or the default PSTAR)\n"
+      "    does not cover a configuration. Default: False.\n"
+      "\n"
+      "Returns\n"
+      "-------\n"
+      "float or ndarray of float\n"
+      "    Radial dose in Gy. Scalar float when radius_m and all configuration arguments are scalar; otherwise\n"
+      "    an array with configuration axes leading and radius_m last.\n"
+      "\n"
+      "Raises\n"
+      "------\n"
+      "TypeError\n"
+      "    If particle is not an Ion (or sequence of Ions), if material, electron_range_model or\n"
+      "    stopping_power_source has an unsupported type, or if radius_m / a model parameter is not numeric.\n"
+      "ValueError\n"
+      "    If radius_m is negative or non-finite, energy_MeV_u is not positive and finite, r_min_m is not > 0,\n"
+      "    d_min_Gy is not >= 0, electron_range_model is incompatible with the Katz models, a material ID is\n"
+      "    invalid, or the stopping-power source does not cover a configuration (and Bethe fallback is not\n"
+      "    allowed).");
 
-          Returns
-          -------
-          float or numpy.ndarray
-              Radial dose in Gy, with configuration dimensions first and the
-              radius axis last (dropped for a scalar radius).
+  m.def(
+      "radial_dose_geiss",
+      [](const nb::object& radius_m, const nb::object& energy_MeV_u, const nb::object& particle,
+         const nb::object& material, const nb::object& a0_m, const nb::object& electron_range_model,
+         const nb::object& stopping_power_source, bool cartesian_product, bool allow_bethe_fallback) {
+        return radial_dose_geiss(radius_m, energy_MeV_u, particle, material, a0_m, electron_range_model,
+                                 stopping_power_source, cartesian_product, allow_bethe_fallback);
+      },
+      nb::arg("radius_m"), nb::arg("energy_MeV_u"), nb::arg("particle"), nb::arg("material") = 1,
+      nb::arg("a0_m") = 5e-8, nb::arg("electron_range_model") = nb::none(),
+      nb::arg("stopping_power_source") = nb::str("default"), nb::arg("cartesian_product") = false,
+      nb::arg("allow_bethe_fallback") = false,
+      "Calculate radial dose distribution D(r) in Gy using Geiss' model.\n"
+      "\n"
+      "Wraps RDD_Geiss via AT_D_RDD_Gy from libamtrack. Note: in the unified radial_dose() dispatcher this\n"
+      "model is only available for target=\"extended\".\n"
+      "\n"
+      "Parameters\n"
+      "----------\n"
+      "radius_m : float or array_like of float\n"
+      "    Distance from the particle path in meters. Scalar or 1-D sequence (list, tuple or 1-D NumPy array).\n"
+      "    Must be finite and >= 0. This is the result axis: scalar radius drops the axis, sequence radius\n"
+      "    appends it as the last axis.\n"
+      "energy_MeV_u : float or array_like of float\n"
+      "    Kinetic energy per nucleon in MeV/u. Scalar or broadcastable sequence; must be > 0 and finite.\n"
+      "particle : Ion or array_like of Ion\n"
+      "    Particle. Scalar or broadcastable sequence.\n"
+      "material : int, Material or array_like\n"
+      "    Material ID or Material object. Scalar or broadcastable sequence. Default: 1 (water).\n"
+      "a0_m : float\n"
+      "    Core radius parameter in meters. Must be > 0 and finite. Default: 5e-8.\n"
+      "electron_range_model : str, int or ElectronRangeModel, optional\n"
+      "    Electron range model. None (default) selects the Geiss default \"geiss\".\n"
+      "stopping_power_source : str or StoppingPowerSource\n"
+      "    Stopping-power source: \"default\", \"bethe\", \"pstar\" or \"icru\" (case-insensitive), or a\n"
+      "    StoppingPowerSource value. Default: \"default\" (PSTAR when it covers the configuration, Bethe\n"
+      "    otherwise, which requires allow_bethe_fallback=True).\n"
+      "cartesian_product : bool\n"
+      "    If True, sequence configuration axes are combined by Cartesian product instead of elementwise\n"
+      "    broadcasting. Default: False.\n"
+      "allow_bethe_fallback : bool\n"
+      "    Allow falling back to the Bethe formula when the selected tabulated source (or the default PSTAR)\n"
+      "    does not cover a configuration. Default: False.\n"
+      "\n"
+      "Returns\n"
+      "-------\n"
+      "float or ndarray of float\n"
+      "    Radial dose in Gy. Scalar float when radius_m and all configuration arguments are scalar; otherwise\n"
+      "    an array with configuration axes leading and radius_m last.\n"
+      "\n"
+      "Raises\n"
+      "------\n"
+      "TypeError\n"
+      "    If particle is not an Ion (or sequence of Ions), if material, electron_range_model or\n"
+      "    stopping_power_source has an unsupported type, or if radius_m / a model parameter is not numeric.\n"
+      "ValueError\n"
+      "    If radius_m is negative or non-finite, energy_MeV_u is not positive and finite, a0_m is not > 0,\n"
+      "    a material ID is invalid, or the stopping-power source does not cover a configuration (and Bethe\n"
+      "    fallback is not allowed).");
 
-          .. note::
-             Skeleton template — raises NotImplementedError until implemented.
-      )pbdoc");
+  m.def(
+      "radial_dose_katz_site",
+      [](const nb::object& radius_m, const nb::object& energy_MeV_u, const nb::object& particle,
+         const nb::object& material, const nb::object& a0_m, const nb::object& d_min_Gy,
+         const nb::object& electron_range_model, const nb::object& stopping_power_source, bool cartesian_product,
+         bool allow_bethe_fallback) {
+        return radial_dose_katz_site(radius_m, energy_MeV_u, particle, material, a0_m, d_min_Gy, electron_range_model,
+                                     stopping_power_source, cartesian_product, allow_bethe_fallback);
+      },
+      nb::arg("radius_m"), nb::arg("energy_MeV_u"), nb::arg("particle"), nb::arg("material") = 1,
+      nb::arg("a0_m") = 5e-8, nb::arg("d_min_Gy") = 1e-10, nb::arg("electron_range_model") = nb::none(),
+      nb::arg("stopping_power_source") = nb::str("default"), nb::arg("cartesian_product") = false,
+      nb::arg("allow_bethe_fallback") = false,
+      "Calculate radial dose distribution averaged over a spherical site using Katz' model.\n"
+      "\n"
+      "Wraps RDD_KatzSite via AT_D_RDD_Gy from libamtrack.\n"
+      "\n"
+      "Parameters\n"
+      "----------\n"
+      "radius_m : float or array_like of float\n"
+      "    Site radius in meters. Scalar or 1-D sequence (list, tuple or 1-D NumPy array). Must be finite and\n"
+      "    >= 0. This is the result axis: scalar radius drops the axis, sequence radius appends it as the\n"
+      "    last axis.\n"
+      "energy_MeV_u : float or array_like of float\n"
+      "    Kinetic energy per nucleon in MeV/u. Scalar or broadcastable sequence; must be > 0 and finite.\n"
+      "particle : Ion or array_like of Ion\n"
+      "    Particle. Scalar or broadcastable sequence.\n"
+      "material : int, Material or array_like\n"
+      "    Material ID or Material object. Scalar or broadcastable sequence. Default: 1 (water).\n"
+      "a0_m : float\n"
+      "    Site radius parameter in meters. Must be > 0 and finite. Default: 5e-8.\n"
+      "d_min_Gy : float\n"
+      "    Lower dose cutoff in Gy; smaller doses are reported as 0. Must be >= 0 and finite. Default: 1e-10.\n"
+      "electron_range_model : str, int or ElectronRangeModel, optional\n"
+      "    Electron range model. None (default) selects the Katz default \"waligorski\". The Katz models only\n"
+      "    accept \"butts_katz\" (2), \"waligorski\" (3) and \"edmund\" (6).\n"
+      "stopping_power_source : str or StoppingPowerSource\n"
+      "    Stopping-power source: \"default\", \"bethe\", \"pstar\" or \"icru\" (case-insensitive), or a\n"
+      "    StoppingPowerSource value. Default: \"default\" (PSTAR when it covers the configuration, Bethe\n"
+      "    otherwise, which requires allow_bethe_fallback=True).\n"
+      "cartesian_product : bool\n"
+      "    If True, sequence configuration axes are combined by Cartesian product instead of elementwise\n"
+      "    broadcasting. Default: False.\n"
+      "allow_bethe_fallback : bool\n"
+      "    Allow falling back to the Bethe formula when the selected tabulated source (or the default PSTAR)\n"
+      "    does not cover a configuration. Default: False.\n"
+      "\n"
+      "Returns\n"
+      "-------\n"
+      "float or ndarray of float\n"
+      "    Site-averaged radial dose in Gy. Scalar float when radius_m and all configuration arguments are\n"
+      "    scalar; otherwise an array with configuration axes leading and radius_m last.\n"
+      "\n"
+      "Raises\n"
+      "------\n"
+      "TypeError\n"
+      "    If particle is not an Ion (or sequence of Ions), if material, electron_range_model or\n"
+      "    stopping_power_source has an unsupported type, or if radius_m / a model parameter is not numeric.\n"
+      "ValueError\n"
+      "    If radius_m is negative or non-finite, energy_MeV_u is not positive and finite, a0_m is not > 0,\n"
+      "    d_min_Gy is not >= 0, electron_range_model is incompatible with the Katz models, a material ID is\n"
+      "    invalid, or the stopping-power source does not cover a configuration (and Bethe fallback is not\n"
+      "    allowed).");
 
-  m.def("radial_dose_geiss", &radial_dose_geiss, nb::arg("radius_m"), nb::arg("energy_MeV_u"), nb::arg("particle"),
-        nb::arg("material") = 1, nb::arg("a0_m") = nb::none(), nb::arg("electron_range_model") = nb::none(),
-        nb::arg("stopping_power_source") = "default", nb::arg("cartesian_product") = false,
-        nb::arg("allow_bethe_fallback") = false,
-        R"pbdoc(
-          Calculate the radial dose distribution D(r) in Gy for a single ion
-          with Geiss' model (libamtrack RDD_Geiss).
+  m.def(
+      "radial_dose_cucinotta_point",
+      [](const nb::object& radius_m, const nb::object& energy_MeV_u, const nb::object& particle,
+         const nb::object& material, const nb::object& r_min_m, const nb::object& d_min_Gy,
+         const nb::object& electron_range_model, const nb::object& stopping_power_source, bool cartesian_product,
+         bool allow_bethe_fallback) {
+        return radial_dose_cucinotta_point(radius_m, energy_MeV_u, particle, material, r_min_m, d_min_Gy,
+                                           electron_range_model, stopping_power_source, cartesian_product,
+                                           allow_bethe_fallback);
+      },
+      nb::arg("radius_m"), nb::arg("energy_MeV_u"), nb::arg("particle"), nb::arg("material") = 1,
+      nb::arg("r_min_m") = 5e-11, nb::arg("d_min_Gy") = 1e-10, nb::arg("electron_range_model") = nb::none(),
+      nb::arg("stopping_power_source") = nb::str("default"), nb::arg("cartesian_product") = false,
+      nb::arg("allow_bethe_fallback") = false,
+      "Calculate radial dose distribution D(r) in Gy using Cucinotta's point target model.\n"
+      "\n"
+      "Wraps RDD_CucinottaPoint via AT_D_RDD_Gy from libamtrack.\n"
+      "\n"
+      "Parameters\n"
+      "----------\n"
+      "radius_m : float or array_like of float\n"
+      "    Distance from the particle path in meters. Scalar or 1-D sequence (list, tuple or 1-D NumPy array).\n"
+      "    Must be finite and >= 0. Below r_min_m the dose is 0. This is the result axis: scalar radius drops\n"
+      "    the axis, sequence radius appends it as the last axis.\n"
+      "energy_MeV_u : float or array_like of float\n"
+      "    Kinetic energy per nucleon in MeV/u. Scalar or broadcastable sequence; must be > 0 and finite.\n"
+      "particle : Ion or array_like of Ion\n"
+      "    Particle. Scalar or broadcastable sequence.\n"
+      "material : int, Material or array_like\n"
+      "    Material ID or Material object. Scalar or broadcastable sequence. Default: 1 (water).\n"
+      "r_min_m : float\n"
+      "    Lower cutoff radius in meters. Must be > 0 and finite. Default: 5e-11.\n"
+      "d_min_Gy : float\n"
+      "    Lower dose cutoff in Gy; smaller doses are reported as 0. Must be >= 0 and finite. Default: 1e-10.\n"
+      "electron_range_model : str, int or ElectronRangeModel, optional\n"
+      "    Electron range model. None (default) selects the Cucinotta default \"tabata\".\n"
+      "stopping_power_source : str or StoppingPowerSource\n"
+      "    Stopping-power source: \"default\", \"bethe\", \"pstar\" or \"icru\" (case-insensitive), or a\n"
+      "    StoppingPowerSource value. Default: \"default\" (PSTAR when it covers the configuration, Bethe\n"
+      "    otherwise, which requires allow_bethe_fallback=True).\n"
+      "cartesian_product : bool\n"
+      "    If True, sequence configuration axes are combined by Cartesian product instead of elementwise\n"
+      "    broadcasting. Default: False.\n"
+      "allow_bethe_fallback : bool\n"
+      "    Allow falling back to the Bethe formula when the selected tabulated source (or the default PSTAR)\n"
+      "    does not cover a configuration. Default: False.\n"
+      "\n"
+      "Returns\n"
+      "-------\n"
+      "float or ndarray of float\n"
+      "    Radial dose in Gy. Scalar float when radius_m and all configuration arguments are scalar; otherwise\n"
+      "    an array with configuration axes leading and radius_m last.\n"
+      "\n"
+      "Raises\n"
+      "------\n"
+      "TypeError\n"
+      "    If particle is not an Ion (or sequence of Ions), if material, electron_range_model or\n"
+      "    stopping_power_source has an unsupported type, or if radius_m / a model parameter is not numeric.\n"
+      "ValueError\n"
+      "    If radius_m is negative or non-finite, energy_MeV_u is not positive and finite, r_min_m is not > 0,\n"
+      "    d_min_Gy is not >= 0, a material ID is invalid, or the stopping-power source does not cover a\n"
+      "    configuration (and Bethe fallback is not allowed).");
 
-          Parameters are as for radial_dose_katz_point(), except:
-          ``a0_m`` is the only model parameter (``None`` uses the
-          libamtrack default of 5e-8), and
-          electron_range_model=None selects "geiss" (all electron range
-          models are accepted).
+  m.def(
+      "radial_dose_katz_extended_target",
+      [](const nb::object& radius_m, const nb::object& energy_MeV_u, const nb::object& particle,
+         const nb::object& material, const nb::object& r_min_m, const nb::object& a0_m, const nb::object& d_min_Gy,
+         const nb::object& electron_range_model, const nb::object& stopping_power_source, bool cartesian_product,
+         bool allow_bethe_fallback) {
+        return radial_dose_katz_extended_target(radius_m, energy_MeV_u, particle, material, r_min_m, a0_m, d_min_Gy,
+                                                electron_range_model, stopping_power_source, cartesian_product,
+                                                allow_bethe_fallback);
+      },
+      nb::arg("radius_m"), nb::arg("energy_MeV_u"), nb::arg("particle"), nb::arg("material") = 1,
+      nb::arg("r_min_m") = 1e-10, nb::arg("a0_m") = 1e-8, nb::arg("d_min_Gy") = 1e-10,
+      nb::arg("electron_range_model") = nb::none(), nb::arg("stopping_power_source") = nb::str("default"),
+      nb::arg("cartesian_product") = false, nb::arg("allow_bethe_fallback") = false,
+      "Calculate radial dose distribution D(r) in Gy using Katz' extended target model.\n"
+      "\n"
+      "Wraps RDD_KatzExtTarget via AT_D_RDD_Gy from libamtrack.\n"
+      "\n"
+      "Parameters\n"
+      "----------\n"
+      "radius_m : float or array_like of float\n"
+      "    Distance from the particle path in meters. Scalar or 1-D sequence (list, tuple or 1-D NumPy array).\n"
+      "    Must be finite and >= 0. Below r_min_m the dose is 0. This is the result axis: scalar radius drops\n"
+      "    the axis, sequence radius appends it as the last axis.\n"
+      "energy_MeV_u : float or array_like of float\n"
+      "    Kinetic energy per nucleon in MeV/u. Scalar or broadcastable sequence; must be > 0 and finite.\n"
+      "particle : Ion or array_like of Ion\n"
+      "    Particle. Scalar or broadcastable sequence.\n"
+      "material : int, Material or array_like\n"
+      "    Material ID or Material object. Scalar or broadcastable sequence. Default: 1 (water).\n"
+      "r_min_m : float\n"
+      "    Lower cutoff radius in meters. Must be > 0 and finite. Default: 1e-10.\n"
+      "a0_m : float\n"
+      "    Core radius parameter in meters. Must be > 0 and finite. Default: 1e-8.\n"
+      "d_min_Gy : float\n"
+      "    Lower dose cutoff in Gy; smaller doses are reported as 0. Must be >= 0 and finite. Default: 1e-10.\n"
+      "electron_range_model : str, int or ElectronRangeModel, optional\n"
+      "    Electron range model. None (default) selects the Katz default \"waligorski\". The Katz models only\n"
+      "    accept \"butts_katz\" (2), \"waligorski\" (3) and \"edmund\" (6).\n"
+      "stopping_power_source : str or StoppingPowerSource\n"
+      "    Stopping-power source: \"default\", \"bethe\", \"pstar\" or \"icru\" (case-insensitive), or a\n"
+      "    StoppingPowerSource value. Default: \"default\" (PSTAR when it covers the configuration, Bethe\n"
+      "    otherwise, which requires allow_bethe_fallback=True).\n"
+      "cartesian_product : bool\n"
+      "    If True, sequence configuration axes are combined by Cartesian product instead of elementwise\n"
+      "    broadcasting. Default: False.\n"
+      "allow_bethe_fallback : bool\n"
+      "    Allow falling back to the Bethe formula when the selected tabulated source (or the default PSTAR)\n"
+      "    does not cover a configuration. Default: False.\n"
+      "\n"
+      "Returns\n"
+      "-------\n"
+      "float or ndarray of float\n"
+      "    Radial dose in Gy. Scalar float when radius_m and all configuration arguments are scalar; otherwise\n"
+      "    an array with configuration axes leading and radius_m last.\n"
+      "\n"
+      "Raises\n"
+      "------\n"
+      "TypeError\n"
+      "    If particle is not an Ion (or sequence of Ions), if material, electron_range_model or\n"
+      "    stopping_power_source has an unsupported type, or if radius_m / a model parameter is not numeric.\n"
+      "ValueError\n"
+      "    If radius_m is negative or non-finite, energy_MeV_u is not positive and finite, r_min_m or a0_m is\n"
+      "    not > 0, d_min_Gy is not >= 0, electron_range_model is incompatible with the Katz models, a\n"
+      "    material ID is invalid, or the stopping-power source does not cover a configuration (and Bethe\n"
+      "    fallback is not allowed).");
 
-          Returns
-          -------
-          float or numpy.ndarray
-              Radial dose in Gy, with configuration dimensions first and the
-              radius axis last (dropped for a scalar radius).
+  m.def(
+      "radial_dose_cucinotta_extended_target",
+      [](const nb::object& radius_m, const nb::object& energy_MeV_u, const nb::object& particle,
+         const nb::object& material, const nb::object& r_min_m, const nb::object& a0_m, const nb::object& d_min_Gy,
+         const nb::object& electron_range_model, const nb::object& stopping_power_source, bool cartesian_product,
+         bool allow_bethe_fallback) {
+        return radial_dose_cucinotta_extended_target(radius_m, energy_MeV_u, particle, material, r_min_m, a0_m,
+                                                     d_min_Gy, electron_range_model, stopping_power_source,
+                                                     cartesian_product, allow_bethe_fallback);
+      },
+      nb::arg("radius_m"), nb::arg("energy_MeV_u"), nb::arg("particle"), nb::arg("material") = 1,
+      nb::arg("r_min_m") = 5e-11, nb::arg("a0_m") = 1e-8, nb::arg("d_min_Gy") = 1e-10,
+      nb::arg("electron_range_model") = nb::none(), nb::arg("stopping_power_source") = nb::str("default"),
+      nb::arg("cartesian_product") = false, nb::arg("allow_bethe_fallback") = false,
+      "Calculate radial dose distribution D(r) in Gy using Cucinotta's extended target model.\n"
+      "\n"
+      "Wraps RDD_CucinottaExtTarget via AT_D_RDD_Gy from libamtrack.\n"
+      "\n"
+      "Parameters\n"
+      "----------\n"
+      "radius_m : float or array_like of float\n"
+      "    Distance from the particle path in meters. Scalar or 1-D sequence (list, tuple or 1-D NumPy array).\n"
+      "    Must be finite and >= 0. Below r_min_m the dose is 0. This is the result axis: scalar radius drops\n"
+      "    the axis, sequence radius appends it as the last axis.\n"
+      "energy_MeV_u : float or array_like of float\n"
+      "    Kinetic energy per nucleon in MeV/u. Scalar or broadcastable sequence; must be > 0 and finite.\n"
+      "particle : Ion or array_like of Ion\n"
+      "    Particle. Scalar or broadcastable sequence.\n"
+      "material : int, Material or array_like\n"
+      "    Material ID or Material object. Scalar or broadcastable sequence. Default: 1 (water).\n"
+      "r_min_m : float\n"
+      "    Lower cutoff radius in meters. Must be > 0 and finite. Default: 5e-11.\n"
+      "a0_m : float\n"
+      "    Core radius parameter in meters. Must be > 0 and finite. Default: 1e-8.\n"
+      "d_min_Gy : float\n"
+      "    Lower dose cutoff in Gy; smaller doses are reported as 0. Must be >= 0 and finite. Default: 1e-10.\n"
+      "electron_range_model : str, int or ElectronRangeModel, optional\n"
+      "    Electron range model. None (default) selects the Cucinotta default \"tabata\".\n"
+      "stopping_power_source : str or StoppingPowerSource\n"
+      "    Stopping-power source: \"default\", \"bethe\", \"pstar\" or \"icru\" (case-insensitive), or a\n"
+      "    StoppingPowerSource value. Default: \"default\" (PSTAR when it covers the configuration, Bethe\n"
+      "    otherwise, which requires allow_bethe_fallback=True).\n"
+      "cartesian_product : bool\n"
+      "    If True, sequence configuration axes are combined by Cartesian product instead of elementwise\n"
+      "    broadcasting. Default: False.\n"
+      "allow_bethe_fallback : bool\n"
+      "    Allow falling back to the Bethe formula when the selected tabulated source (or the default PSTAR)\n"
+      "    does not cover a configuration. Default: False.\n"
+      "\n"
+      "Returns\n"
+      "-------\n"
+      "float or ndarray of float\n"
+      "    Radial dose in Gy. Scalar float when radius_m and all configuration arguments are scalar; otherwise\n"
+      "    an array with configuration axes leading and radius_m last.\n"
+      "\n"
+      "Raises\n"
+      "------\n"
+      "TypeError\n"
+      "    If particle is not an Ion (or sequence of Ions), if material, electron_range_model or\n"
+      "    stopping_power_source has an unsupported type, or if radius_m / a model parameter is not numeric.\n"
+      "ValueError\n"
+      "    If radius_m is negative or non-finite, energy_MeV_u is not positive and finite, r_min_m or a0_m is\n"
+      "    not > 0, d_min_Gy is not >= 0, a material ID is invalid, or the stopping-power source does not cover\n"
+      "    a configuration (and Bethe fallback is not allowed).");
 
-          .. note::
-             Skeleton template — raises NotImplementedError until implemented.
-      )pbdoc");
-
-  m.def("radial_dose_katz_site", &radial_dose_katz_site, nb::arg("radius_m"), nb::arg("energy_MeV_u"),
-        nb::arg("particle"), nb::arg("material") = 1, nb::arg("a0_m") = nb::none(), nb::arg("d_min_Gy") = nb::none(),
-        nb::arg("electron_range_model") = nb::none(), nb::arg("stopping_power_source") = "default",
-        nb::arg("cartesian_product") = false, nb::arg("allow_bethe_fallback") = false,
-        R"pbdoc(
-          Calculate the radial dose distribution D(r) in Gy for a single ion
-          with the Katz site model (libamtrack RDD_KatzSite, after
-          Edmund et al. 2007).
-
-          Parameters are as for radial_dose_katz_point(), except:
-          ``a0_m`` (``None`` uses the libamtrack default of 5e-8) and
-          ``d_min_Gy`` (``None`` uses 1e-10) are its model parameters
-          (there is no ``r_min_m``); the dose is finite at
-          r = 0, and electron_range_model=None selects "waligorski" (only
-          "butts_katz", "waligorski" and "edmund" are accepted).
-
-          Returns
-          -------
-          float or numpy.ndarray
-              Radial dose in Gy, with configuration dimensions first and the
-              radius axis last (dropped for a scalar radius).
-
-          .. note::
-             Skeleton template — raises NotImplementedError until implemented.
-      )pbdoc");
-
-  m.def("radial_dose_cucinotta_point", &radial_dose_cucinotta_point, nb::arg("radius_m"), nb::arg("energy_MeV_u"),
-        nb::arg("particle"), nb::arg("material") = 1, nb::arg("r_min_m") = nb::none(), nb::arg("d_min_Gy") = nb::none(),
-        nb::arg("electron_range_model") = nb::none(), nb::arg("stopping_power_source") = "default",
-        nb::arg("cartesian_product") = false, nb::arg("allow_bethe_fallback") = false,
-        R"pbdoc(
-          Calculate the radial dose distribution D(r) in Gy for a single ion
-          with Cucinotta's point target model (libamtrack RDD_CucinottaPoint).
-
-          Parameters are as for radial_dose_katz_point(), except:
-          ``r_min_m`` defaults (``None``) to the libamtrack default of
-          5e-11 and ``d_min_Gy`` to 1e-10, electron_range_model=None selects
-          "tabata", and all electron range models are accepted.
-
-          Returns
-          -------
-          float or numpy.ndarray
-              Radial dose in Gy, with configuration dimensions first and the
-              radius axis last (dropped for a scalar radius).
-
-          .. note::
-             Skeleton template — raises NotImplementedError until implemented.
-      )pbdoc");
-
-  m.def("radial_dose_katz_extended_target", &radial_dose_katz_extended_target, nb::arg("radius_m"),
-        nb::arg("energy_MeV_u"), nb::arg("particle"), nb::arg("material") = 1, nb::arg("r_min_m") = nb::none(),
-        nb::arg("a0_m") = nb::none(), nb::arg("d_min_Gy") = nb::none(), nb::arg("electron_range_model") = nb::none(),
-        nb::arg("stopping_power_source") = "default", nb::arg("cartesian_product") = false,
-        nb::arg("allow_bethe_fallback") = false,
-        R"pbdoc(
-          Calculate the radial dose distribution D(r) in Gy for a single ion
-          with Katz' extended target model (libamtrack RDD_KatzExtTarget).
-
-          Parameters are as for radial_dose_katz_point(), except:
-          ``r_min_m`` (``None`` uses the libamtrack default of 1e-10),
-          ``a0_m`` (``None`` uses 1e-8) and ``d_min_Gy`` (``None`` uses
-          1e-10) are its model parameters, and
-          electron_range_model=None selects "waligorski" (only
-          "butts_katz", "waligorski" and "edmund" are accepted).
-
-          Returns
-          -------
-          float or numpy.ndarray
-              Radial dose in Gy, with configuration dimensions first and the
-              radius axis last (dropped for a scalar radius).
-
-          .. note::
-             Skeleton template — raises NotImplementedError until implemented.
-      )pbdoc");
-
-  m.def("radial_dose_cucinotta_extended_target", &radial_dose_cucinotta_extended_target, nb::arg("radius_m"),
-        nb::arg("energy_MeV_u"), nb::arg("particle"), nb::arg("material") = 1, nb::arg("r_min_m") = nb::none(),
-        nb::arg("a0_m") = nb::none(), nb::arg("d_min_Gy") = nb::none(), nb::arg("electron_range_model") = nb::none(),
-        nb::arg("stopping_power_source") = "default", nb::arg("cartesian_product") = false,
-        nb::arg("allow_bethe_fallback") = false,
-        R"pbdoc(
-          Calculate the radial dose distribution D(r) in Gy for a single ion
-          with Cucinotta's extended target model
-          (libamtrack RDD_CucinottaExtTarget).
-
-          Parameters are as for radial_dose_katz_point(), except:
-          ``r_min_m`` (``None`` uses the libamtrack default of 5e-11),
-          ``a0_m`` (``None`` uses 1e-8) and ``d_min_Gy`` (``None`` uses
-          1e-10) are its model parameters,
-          electron_range_model=None selects "tabata", and all electron
-          range models are accepted.
-
-          Returns
-          -------
-          float or numpy.ndarray
-              Radial dose in Gy, with configuration dimensions first and the
-              radius axis last (dropped for a scalar radius).
-
-          .. note::
-             Skeleton template — raises NotImplementedError until implemented.
-      )pbdoc");
-
-  m.def("radial_dose", &radial_dose, nb::arg("radius_m"), nb::arg("energy_MeV_u"), nb::arg("particle"),
-        nb::arg("material") = 1, nb::arg("model") = "katz", nb::arg("target") = "point",
-        nb::arg("r_min_m") = nb::none(), nb::arg("a0_m") = nb::none(), nb::arg("d_min_Gy") = nb::none(),
-        nb::arg("electron_range_model") = nb::none(), nb::arg("stopping_power_source") = "default",
-        nb::arg("cartesian_product") = false, nb::arg("allow_bethe_fallback") = false,
-        R"pbdoc(
-          Calculate the radial dose distribution D(r) in Gy for a single ion.
-
-          Unified dispatcher over the per-model radial dose functions,
-          selecting the libamtrack RDD model by family and target:
-
-          - ``"katz"`` + ``"point"``: radial_dose_katz_point
-          - ``"katz"`` + ``"site"``: radial_dose_katz_site
-          - ``"katz"`` + ``"extended"``: radial_dose_katz_extended_target
-          - ``"cucinotta"`` + ``"point"``: radial_dose_cucinotta_point
-          - ``"cucinotta"`` + ``"extended"``:
-            radial_dose_cucinotta_extended_target
-          - ``"geiss"`` + ``"extended"``: radial_dose_geiss
-
-          Other combinations raise NotImplementedError; unknown model or
-          target names raise ValueError. All other parameters (radius_m,
-          energy_MeV_u, particle, material, r_min_m, a0_m, d_min_Gy,
-          electron_range_model, stopping_power_source, cartesian_product,
-          allow_bethe_fallback) are as documented for the per-model
-          functions. Model parameters that the selected model does not
-          use must be left at ``None``.
-
-          .. note::
-             Skeleton template — raises NotImplementedError until implemented.
-      )pbdoc");
+  // Unified dispatcher.
+  m.def(
+      "radial_dose",
+      [](const nb::object& radius_m, const nb::object& energy_MeV_u, const nb::object& particle,
+         const nb::object& material, const nb::object& model, const nb::object& target, const nb::object& r_min_m,
+         const nb::object& a0_m, const nb::object& d_min_Gy, const nb::object& electron_range_model,
+         const nb::object& stopping_power_source, bool cartesian_product, bool allow_bethe_fallback) {
+        return radial_dose(radius_m, energy_MeV_u, particle, material, model, target, r_min_m, a0_m, d_min_Gy,
+                           electron_range_model, stopping_power_source, cartesian_product, allow_bethe_fallback);
+      },
+      nb::arg("radius_m"), nb::arg("energy_MeV_u"), nb::arg("particle"), nb::arg("material") = 1,
+      nb::arg("model") = nb::str("katz"), nb::arg("target") = nb::str("point"), nb::arg("r_min_m") = nb::none(),
+      nb::arg("a0_m") = nb::none(), nb::arg("d_min_Gy") = nb::none(), nb::arg("electron_range_model") = nb::none(),
+      nb::arg("stopping_power_source") = nb::str("default"), nb::arg("cartesian_product") = false,
+      nb::arg("allow_bethe_fallback") = false,
+      "Calculate radial dose distribution D(r) in Gy using the selected analytical model.\n"
+      "\n"
+      "Dispatches to one of the per-model functions radial_dose_katz_*, radial_dose_geiss and\n"
+      "radial_dose_cucinotta_* (all via AT_D_RDD_Gy from libamtrack).\n"
+      "\n"
+      "Parameters\n"
+      "----------\n"
+      "radius_m : float or array_like of float\n"
+      "    Distance from the particle path in meters. Scalar or 1-D sequence (list, tuple or 1-D NumPy array).\n"
+      "    Must be finite and >= 0. This is the result axis: scalar radius drops the axis, sequence radius\n"
+      "    appends it as the last axis.\n"
+      "energy_MeV_u : float or array_like of float\n"
+      "    Kinetic energy per nucleon in MeV/u. Scalar or broadcastable sequence; must be > 0 and finite.\n"
+      "particle : Ion or array_like of Ion\n"
+      "    Particle. Scalar or broadcastable sequence.\n"
+      "material : int, Material or array_like\n"
+      "    Material ID or Material object. Scalar or broadcastable sequence. Default: 1 (water).\n"
+      "model : str\n"
+      "    Model family: \"katz\", \"geiss\" or \"cucinotta\" (case-insensitive). Default: \"katz\".\n"
+      "target : str\n"
+      "    Target type: \"point\", \"site\" or \"extended\" (case-insensitive). Default: \"point\". Geiss is only\n"
+      "    available for target=\"extended\"; Cucinotta has no site model.\n"
+      "r_min_m : float, optional\n"
+      "    Lower cutoff radius in meters. Must be > 0 and finite when given. None (default) selects the\n"
+      "    selected model's libamtrack default (1e-10 for Katz, 5e-11 for Cucinotta). Only used by the\n"
+      "    point and extended models.\n"
+      "a0_m : float, optional\n"
+      "    Core/site radius parameter in meters. Must be > 0 and finite when given. None (default) selects\n"
+      "    the selected model's libamtrack default (5e-8, or 1e-8 for the extended models). Only used by the\n"
+      "    Geiss, site and extended models.\n"
+      "d_min_Gy : float, optional\n"
+      "    Lower dose cutoff in Gy; smaller doses are reported as 0. Must be >= 0 and finite when given. None\n"
+      "    (default) selects the libamtrack default 1e-10. Not used by the Geiss model.\n"
+      "electron_range_model : str, int or ElectronRangeModel, optional\n"
+      "    Electron range model. None (default) selects the selected model's default (Katz: \"waligorski\",\n"
+      "    Cucinotta: \"tabata\", Geiss: \"geiss\"). The Katz models only accept \"butts_katz\" (2),\n"
+      "    \"waligorski\" (3) and \"edmund\" (6).\n"
+      "stopping_power_source : str or StoppingPowerSource\n"
+      "    Stopping-power source: \"default\", \"bethe\", \"pstar\" or \"icru\" (case-insensitive), or a\n"
+      "    StoppingPowerSource value. Default: \"default\" (PSTAR when it covers the configuration, Bethe\n"
+      "    otherwise, which requires allow_bethe_fallback=True).\n"
+      "cartesian_product : bool\n"
+      "    If True, sequence configuration axes are combined by Cartesian product instead of elementwise\n"
+      "    broadcasting. Default: False.\n"
+      "allow_bethe_fallback : bool\n"
+      "    Allow falling back to the Bethe formula when the selected tabulated source (or the default PSTAR)\n"
+      "    does not cover a configuration. Default: False.\n"
+      "\n"
+      "Returns\n"
+      "-------\n"
+      "float or ndarray of float\n"
+      "    Radial dose in Gy. Scalar float when radius_m and all configuration arguments are scalar; otherwise\n"
+      "    an array with configuration axes leading and radius_m last.\n"
+      "\n"
+      "Raises\n"
+      "------\n"
+      "TypeError\n"
+      "    If particle is not an Ion (or sequence of Ions), if material, electron_range_model, stopping_power_\n"
+      "    source, model or target has an unsupported type, or if radius_m / a model parameter is not numeric.\n"
+      "ValueError\n"
+      "    If radius_m is negative or non-finite, energy_MeV_u is not positive and finite, a given model\n"
+      "    parameter is invalid, electron_range_model is incompatible with the Katz models, a material ID is\n"
+      "    invalid, the model/target combination string is unknown, a model parameter not used by the\n"
+      "    selected model is given, or the stopping-power source does not cover a configuration (and Bethe\n"
+      "    fallback is not allowed).\n"
+      "NotImplementedError\n"
+      "    If the model/target combination is not implemented (Geiss with target \"point\" or \"site\",\n"
+      "    Cucinotta with target \"site\").");
 }

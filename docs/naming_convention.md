@@ -132,17 +132,15 @@ bound, plus one function per libamtrack radial dose model:
   `radial_dose_cucinotta_point(...)`, `radial_dose_cucinotta_extended_target(...)`, and
   `radial_dose_geiss(...)` — one function per libamtrack RDD model, each
   taking only its own model parameters (`r_min_m`, `a0_m`, `d_min_Gy` as
-  applicable; `None` selects the libamtrack default).
-  Template only; not implemented yet.
+  applicable, with the libamtrack defaults as literal default values).
 - `radial_dose(radius_m, energy_MeV_u, particle, material=1,
   model="katz", target="point", r_min_m=None, a0_m=None, d_min_Gy=None,
   electron_range_model=None, stopping_power_source="default",
   cartesian_product=False, allow_bethe_fallback=False)` — unified
   dispatcher over the per-model functions (`model` is `"katz"`,
   `"cucinotta"`, or `"geiss"`; `target` is `"point"`, `"site"`, or
-  `"extended"`; Geiss is available only for `"extended"`). Template only;
-  not implemented yet (raises `NotImplementedError`; see
-  `src/track/track_radial.h` and `src/track/radial_dose.h`).
+  `"extended"`; Geiss is available only for `"extended"`; unsupported
+  combinations raise `NotImplementedError`).
 
 `get_ids`, `get_long_names`, `get_names`, `get_acronyms`, and `get_models`
 take no arguments. `Averaging` is an enum, not a function argument, and its
@@ -339,7 +337,7 @@ lists the currently bound functions or constructors that use the argument.
   `track.radial_dose_katz_extended_target`,
   `track.radial_dose_cucinotta_extended_target`, and the unified
   `track.radial_dose`.
-- **Default:** `None` (libamtrack default for the selected model).
+- **Default:** The libamtrack default for the selected function (literal default in the per-model signatures; `None` in the unified `track.radial_dose`).
 - **Units and validation:** Metres; must be positive and finite.
 
 ### `a0_m`
@@ -351,7 +349,7 @@ lists the currently bound functions or constructors that use the argument.
   `track.radial_dose_katz_extended_target`,
   `track.radial_dose_cucinotta_extended_target`, and the unified
   `track.radial_dose`.
-- **Default:** `None` (libamtrack default for the selected model).
+- **Default:** The libamtrack default for the selected function (literal default in the per-model signatures; `None` in the unified `track.radial_dose`).
 - **Units and validation:** Metres; must be positive and finite.
 
 ### `d_min_Gy`
@@ -360,7 +358,7 @@ lists the currently bound functions or constructors that use the argument.
 - **Type:** Number or `None`.
 - **Used by:** all `track` radial dose functions except
   `track.radial_dose_geiss`, and the unified `track.radial_dose`.
-- **Default:** `None` (libamtrack default for the selected model).
+- **Default:** The libamtrack default for the selected function (literal default in the per-model signatures; `None` in the unified `track.radial_dose`).
 - **Units and validation:** Gy; must be non-negative and finite.
 
 ### `stopping_power_source`
