@@ -194,8 +194,8 @@ inline nb::object parse_material_argument(const nb::object& argument) {
     }
     if (is_object_array(argument)) {
       // Object arrays cannot go through the DLPack-based wrappers
-      // downstream; convert elementwise (via tolist) instead.
-      return parse_material_argument(argument.attr("tolist")());
+      // downstream; convert elementwise to an ID array of the same shape.
+      return parse_array_elements(argument, parse_material_argument);
     }
     // Views such as arr[::2] or transposes are not C-contiguous and are
     // rejected downstream; materialise a dense copy (no-op if already dense).

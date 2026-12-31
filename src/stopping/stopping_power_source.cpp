@@ -70,7 +70,9 @@ nb::object parse_stopping_power_source_argument(const nb::object& source, const 
     if (check_int_dtype(source)) {
       return source;
     }
-    return parse_stopping_power_source_argument(source.attr("tolist")(), argument_name);
+    return parse_array_elements(source, [&argument_name](const nb::object& value) {
+      return parse_stopping_power_source(value, argument_name);
+    });
   }
 
   if (nb::isinstance<nb::ndarray<>>(source)) {

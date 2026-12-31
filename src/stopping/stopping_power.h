@@ -70,8 +70,8 @@ long parse_stopping_power_source(const nb::object& source, const std::string& ar
 void validate_stopping_power_source_scalar(const nb::object& source, const std::string& argument_name);
 
 // Vectorised counterpart of parse_stopping_power_source: lists and NumPy
-// arrays are converted elementwise to source IDs (integer-dtype arrays are
-// passed through unchanged, preserving shape for Cartesian products);
+// arrays are converted elementwise to source IDs (arrays keep their shape for
+// Cartesian products; integer-dtype arrays are passed through unchanged);
 // scalars become a single ID.
 nb::object parse_stopping_power_source_argument(const nb::object& source,
                                                   const std::string& argument_name = "source");

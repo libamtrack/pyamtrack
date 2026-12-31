@@ -72,7 +72,9 @@ void validate_model_argument(const nb::object& argument, const std::string& argu
   if (nb::isinstance<nb::list>(argument)) {
     const nb::list values = nb::cast<nb::list>(argument);
     for (size_t i = 0; i < values.size(); ++i) {
-      validate_model_argument(values[i], argument_name);
+      const nb::object item = values[i];
+      reject_nested_sequence(item, argument_name);
+      validate_model_argument(item, argument_name);
     }
     return;
   }
@@ -81,7 +83,7 @@ void validate_model_argument(const nb::object& argument, const std::string& argu
     if (!check_int_dtype(argument)) {
       throw nb::type_error((argument_name + " NumPy arrays must have an integer dtype").c_str());
     }
-    validate_model_argument(argument.attr("tolist")(), argument_name);
+    validate_model_argument(argument.attr("ravel")().attr("tolist")(), argument_name);
     return;
   }
 
@@ -110,7 +112,7 @@ nb::object parse_model_argument(const nb::object& model, const std::string& argu
     if (!check_int_dtype(model)) {
       throw nb::type_error((argument_name + " NumPy arrays must have an integer dtype").c_str());
     }
-    validate_model_argument(model.attr("tolist")(), argument_name);
+    validate_model_argument(model.attr("ravel")().attr("tolist")(), argument_name);
     return model;
   }
 

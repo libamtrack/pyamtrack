@@ -159,6 +159,39 @@ inline nb::object as_numpy_array_if_ndarray_like(const nb::object& argument) {
   }
 }
 
+// Rejects a list element that is itself a sequence. Lists are flat sequences of
+// values; multidimensional input must be a NumPy array.
+inline void reject_nested_sequence(const nb::object& item, const std::string& argument_name) {
+  if (PyFloat_Check(item.ptr()) || PyLong_Check(item.ptr())) return;
+
+  bool is_nested = nb::isinstance<nb::list>(item);
+  if (!is_nested) {
+    const nb::object array = as_numpy_array_if_ndarray_like(item);
+    is_nested = is_numpy_array(array) && nb::cast<size_t>(array.attr("ndim")) > 0;
+  }
+  if (is_nested) {
+    throw nb::type_error((argument_name + ": nested lists are not supported; use a NumPy array").c_str());
+  }
+}
+
+// Converts each element of a NumPy array to an integer ID with parse_scalar.
+// The result is a C-contiguous int64 array of the same shape, so Cartesian
+// products keep the dimensions of object and string arrays. A 0-D array
+// becomes a single ID.
+template <typename ScalarParserFunc>
+inline nb::object parse_array_elements(const nb::object& array, const ScalarParserFunc& parse_scalar) {
+  if (nb::cast<size_t>(array.attr("ndim")) == 0) {
+    return nb::cast(parse_scalar(array.attr("item")()));
+  }
+
+  const nb::list values = nb::cast<nb::list>(array.attr("ravel")().attr("tolist")());
+  nb::list ids;
+  for (size_t i = 0; i < values.size(); ++i) {
+    ids.append(parse_scalar(values[i]));
+  }
+  return nb::module_::import_("numpy").attr("array")(ids, "int64").attr("reshape")(array.attr("shape"));
+}
+
 template <typename ScalarValidatorFunc>
 inline void validate_vectorized_argument(const nb::object& argument, const ScalarValidatorFunc& validate_scalar,
                                          const std::string& argument_name, bool check_all_values = false) {
@@ -183,6 +216,7 @@ inline void validate_vectorized_argument(const nb::object& argument, const Scala
 
     for (size_t i = 0; i < list_values.size(); i++) {
       nb::object item = nb::cast(list_values[i]);
+      reject_nested_sequence(item, argument_name);
       validate_vectorized_argument(item, validate_scalar, argument_name, check_all_values);
     }
     return;
@@ -193,27 +227,21 @@ inline void validate_vectorized_argument(const nb::object& argument, const Scala
     // through DLPack and fail for object/unicode dtypes.
     const size_t ndim = nb::cast<size_t>(argument.attr("ndim"));
     const size_t size = nb::cast<size_t>(argument.attr("size"));
-    auto values = argument.attr("tolist")();
 
     if (ndim == 0) {
-      validate_scalar(values, argument_name);
+      validate_scalar(argument.attr("tolist")(), argument_name);
       return;
     }
 
     if (size == 0) return;
 
-    if (ndim != 1) {
-      validate_vectorized_argument(values, validate_scalar, argument_name, true);
-      return;
-    }
-
-    auto array_values = nb::cast<nb::list>(values);
+    auto array_values = nb::cast<nb::list>(argument.attr("ravel")().attr("tolist")());
 
     // Numpy array can only have elements of the same type.
     // The exception is ndarray of type object. Such ndarray can have elements of different types
     // Type upscaling validation should be managed in scalar function
-    if (is_object_array(argument) || check_all_values == true) {
-      validate_vectorized_argument(values, validate_scalar, argument_name);
+    if (ndim != 1 || is_object_array(argument) || check_all_values == true) {
+      validate_vectorized_argument(array_values, validate_scalar, argument_name);
     } else {
       validate_scalar(array_values[0], argument_name);
     }

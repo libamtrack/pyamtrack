@@ -44,7 +44,7 @@ inline void validate_particle_scalar(const nb::object& argument, const std::stri
  * @brief Convert a particle argument to libamtrack particle number(s).
  *
  * Ion objects become the particle identifier expected by the C backend.
- * Lists and NumPy arrays are converted elementwise.
+ * Lists and NumPy arrays are converted elementwise; arrays keep their shape.
  */
 inline nb::object parse_particle_argument(const nb::object& argument) {
   if (nb::isinstance<Ion>(argument)) {
@@ -71,7 +71,7 @@ inline nb::object parse_particle_argument(const nb::object& argument) {
   }
 
   if (is_numpy_array(argument)) {
-    return parse_particle_argument(argument.attr("tolist")());
+    return parse_array_elements(argument, parse_particle_argument);
   }
 
   if (nb::isinstance<nb::ndarray<>>(argument)) {

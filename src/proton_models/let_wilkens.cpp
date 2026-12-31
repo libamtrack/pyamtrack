@@ -53,7 +53,7 @@ nb::object parse_averaging_argument(const nb::object& averaging) {
     if (check_int_dtype(averaging)) {
       return averaging;
     }
-    return parse_averaging_argument(averaging.attr("tolist")());
+    return parse_array_elements(averaging, [](const nb::object& value) { return parse_averaging_scalar(value); });
   }
 
   if (nb::isinstance<nb::ndarray<>>(averaging)) {
