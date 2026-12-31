@@ -58,6 +58,11 @@ enum class RadialDoseModel : int {
  *   - stopping_power_source selects the stopping-power data source
  *     ("default", "bethe", "pstar", "icru", or a StoppingPowerSource
  *     value), resolved per configuration against allow_bethe_fallback.
+ *     Exception: radial_dose_katz_point and
+ *     radial_dose_katz_extended_target do not depend on the stopping
+ *     power in libamtrack (their normalization uses no LET), so no
+ *     tabulated coverage is required for them: stopping_power_source is
+ *     only validated and allow_bethe_fallback has no effect.
  */
 
 /**
@@ -78,11 +83,14 @@ enum class RadialDoseModel : int {
  * "waligorski". Katz models only accept "butts_katz", "waligorski" and
  * "edmund".
  * @param stopping_power_source Stopping-power source ("default", "bethe",
- * "pstar" or "icru").
+ * "pstar" or "icru"). Validated, but without effect for this model: the
+ * dose does not depend on the stopping power, so no tabulated coverage
+ * is required.
  * @param cartesian_product Combine sequence configuration axes by
  * Cartesian product instead of elementwise broadcasting.
  * @param allow_bethe_fallback Allow the Bethe formula when the selected
- * tabulated source does not cover a configuration.
+ * tabulated source does not cover a configuration. No effect for this
+ * model.
  * @return Radial dose in Gy, as a float when all inputs are scalar.
  */
 nb::object radial_dose_katz_point(const nb::object& radius_m, const nb::object& energy_MeV_u,
@@ -200,11 +208,14 @@ nb::object radial_dose_cucinotta_point(const nb::object& radius_m, const nb::obj
  * "waligorski". Katz models only accept "butts_katz", "waligorski" and
  * "edmund".
  * @param stopping_power_source Stopping-power source ("default", "bethe",
- * "pstar" or "icru").
+ * "pstar" or "icru"). Validated, but without effect for this model: the
+ * dose does not depend on the stopping power, so no tabulated coverage
+ * is required.
  * @param cartesian_product Combine sequence configuration axes by
  * Cartesian product instead of elementwise broadcasting.
  * @param allow_bethe_fallback Allow the Bethe formula when the selected
- * tabulated source does not cover a configuration.
+ * tabulated source does not cover a configuration. No effect for this
+ * model.
  * @return Radial dose in Gy, as a float when all inputs are scalar.
  */
 nb::object radial_dose_katz_extended_target(const nb::object& radius_m, const nb::object& energy_MeV_u,
@@ -265,7 +276,10 @@ nb::object radial_dose_cucinotta_extended_target(const nb::object& radius_m, con
  *     elementwise or Cartesian-product broadcasting, with radius_m as the
  *     trailing result axis; stopping_power_source selects the
  *     stopping-power data source per configuration (with
- *     allow_bethe_fallback).
+ *     allow_bethe_fallback), except for KATZ_POINT and
+ *     KATZ_EXTENDED_TARGET, whose doses do not depend on the stopping
+ *     power: for them the source is only validated (no tabulated
+ *     coverage required) and allow_bethe_fallback has no effect.
  *
  * @param radius_m Distance from the particle path in meters; the result
  * axis (scalar drops the axis, sequence appends it last).
@@ -284,11 +298,13 @@ nb::object radial_dose_cucinotta_extended_target(const nb::object& radius_m, con
  * @param electron_range_model Electron range model; None selects the
  * selected model's default.
  * @param stopping_power_source Stopping-power source ("default", "bethe",
- * "pstar" or "icru").
+ * "pstar" or "icru"). Validated, but without effect for the KATZ_POINT
+ * and KATZ_EXTENDED_TARGET models (no tabulated coverage required).
  * @param cartesian_product Combine sequence configuration axes by
  * Cartesian product instead of elementwise broadcasting.
  * @param allow_bethe_fallback Allow the Bethe formula when the selected
- * tabulated source does not cover a configuration.
+ * tabulated source does not cover a configuration. No effect for the
+ * KATZ_POINT and KATZ_EXTENDED_TARGET models.
  * @return Radial dose in Gy, as a float when all inputs are scalar.
  * @throws nb::type_error On unsupported argument types.
  * @throws std::invalid_argument On invalid values.

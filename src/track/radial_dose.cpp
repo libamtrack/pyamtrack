@@ -77,6 +77,15 @@ bool uses_d_min_gy(ModelKind kind) {
   return kind != kGeiss;
 }
 
+// The Katz point and extended-target normalizations in libamtrack derive
+// solely from AT_RDD_Katz_coeff_Gy_general (beta, effective charge,
+// densities, maximum electron range); the LET fetched from the
+// stopping-power source is discarded, so tabulated coverage cannot affect
+// their results. Every other model uses the LET.
+bool uses_stopping_power_source(ModelKind kind) {
+  return kind != kKatzPoint && kind != kKatzExtended;
+}
+
 // Libamtrack default parameter values, per model (used when a parameter is
 // passed as None, and as the literal defaults of the per-model functions).
 constexpr double default_r_min_m(ModelKind kind) {
@@ -247,20 +256,12 @@ RadiusInput parse_radius(const nb::object& radius_m) {
 }
 
 // --- stopping-power source handling ---
-// Mirrors parse_stopping_power_source() in
-// src/stopping/stopping_power_source.cpp (duplicated because this module
-// does not link against the stopping target), plus per-configuration
-// resolution against tabulated data:
-//  - "bethe" (explicit) is always usable on its own;
-//  - "pstar"/"icru" require tabulated data covering the configuration;
-//  - "default" prefers PSTAR when it covers the configuration and needs
-//    allow_bethe_fallback=True otherwise. Explicit tabulated sources also
-//    fall back to Bethe only with allow_bethe_fallback=True.
-
 // Parsing of the stopping_power_source argument itself is shared with the
 // stopping module (parse_stopping_power_source in stopping_power.h,
-// header-inline in the stopping module). Only the per-configuration resolution against the
-// tabulated data (below) is radial-dose specific:
+// header-inline in the stopping module), and is applied for every model.
+// Only the per-configuration resolution against the tabulated data (below)
+// is radial-dose specific, and only for models that use the LET (see
+// uses_stopping_power_source):
 //  - "bethe" (explicit) is always usable on its own;
 //  - "pstar"/"icru" require tabulated data covering the configuration;
 //  - "default" prefers PSTAR when it covers the configuration and needs
@@ -451,7 +452,6 @@ void validate_katz_site_a0(const Configuration& config, double a0_m) {
   }
 }
 
-
 std::vector<double> evaluate_point_dose(const Configuration& config, const ModelInfo& spec,
                                         const std::array<double, 4>& parameters, long source_no,
                                         const std::vector<double>& radii) {
@@ -545,8 +545,15 @@ nb::object radial_dose_impl(ModelKind kind, const nb::object& radius_m, const nb
       throw std::invalid_argument("energy_MeV_u must be positive, finite and < 1e6 MeV/u (got " +
                                   std::to_string(config.energy_MeV_u) + ")");
     }
-    const long source_no = resolve_stopping_power_source(requested_source, config.energy_MeV_u, config.material_no,
-                                                         config.particle_no, allow_bethe_fallback);
+    // For stopping-power-independent models the requested source was
+    // already validated by parse_stopping_power_source above; coverage
+    // resolution is skipped and Bethe is passed to AT_D_RDD_Gy (which
+    // always queries a source, but discards the LET for these models).
+    const long source_no =
+        uses_stopping_power_source(kind)
+            ? resolve_stopping_power_source(requested_source, config.energy_MeV_u, config.material_no,
+                                            config.particle_no, allow_bethe_fallback)
+            : static_cast<long>(StoppingPowerSource::Bethe);
     if (kind == kKatzSite) {
       validate_katz_site_a0(config, a0_m);
     }

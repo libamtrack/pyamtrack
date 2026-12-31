@@ -109,14 +109,14 @@ NB_MODULE(track, m) {
       "    accept \"butts_katz\" (2), \"waligorski\" (3) and \"edmund\" (6).\n"
       "stopping_power_source : str or StoppingPowerSource\n"
       "    Stopping-power source: \"default\", \"bethe\", \"pstar\" or \"icru\" (case-insensitive), or a\n"
-      "    StoppingPowerSource value. Default: \"default\" (PSTAR when it covers the configuration, Bethe\n"
-      "    otherwise, which requires allow_bethe_fallback=True).\n"
+      "    StoppingPowerSource value. Validated, but without effect for this model: the dose does not depend\n"
+      "    on the stopping power, so no tabulated coverage is required for any energy or material.\n"
+      "    Default: \"default\".\n"
       "cartesian_product : bool\n"
       "    If True, sequence configuration axes are combined by Cartesian product instead of elementwise\n"
       "    broadcasting. Default: False.\n"
       "allow_bethe_fallback : bool\n"
-      "    Allow falling back to the Bethe formula when the selected tabulated source (or the default PSTAR)\n"
-      "    does not cover a configuration. Default: False.\n"
+      "    Has no effect for this model (see stopping_power_source). Default: False.\n"
       "\n"
       "Returns\n"
       "-------\n"
@@ -132,8 +132,7 @@ NB_MODULE(track, m) {
       "ValueError\n"
       "    If radius_m is negative or non-finite, energy_MeV_u is not positive and finite, r_min_m is not > 0,\n"
       "    d_min_Gy is not >= 0, electron_range_model is incompatible with the Katz models, a material ID is\n"
-      "    invalid, or the stopping-power source does not cover a configuration (and Bethe fallback is not\n"
-      "    allowed).");
+      "    invalid, or stopping_power_source is not a recognized source.");
 
   m.def(
       "radial_dose_geiss",
@@ -369,14 +368,14 @@ NB_MODULE(track, m) {
       "    accept \"butts_katz\" (2), \"waligorski\" (3) and \"edmund\" (6).\n"
       "stopping_power_source : str or StoppingPowerSource\n"
       "    Stopping-power source: \"default\", \"bethe\", \"pstar\" or \"icru\" (case-insensitive), or a\n"
-      "    StoppingPowerSource value. Default: \"default\" (PSTAR when it covers the configuration, Bethe\n"
-      "    otherwise, which requires allow_bethe_fallback=True).\n"
+      "    StoppingPowerSource value. Validated, but without effect for this model: the dose does not depend\n"
+      "    on the stopping power, so no tabulated coverage is required for any energy or material.\n"
+      "    Default: \"default\".\n"
       "cartesian_product : bool\n"
       "    If True, sequence configuration axes are combined by Cartesian product instead of elementwise\n"
       "    broadcasting. Default: False.\n"
       "allow_bethe_fallback : bool\n"
-      "    Allow falling back to the Bethe formula when the selected tabulated source (or the default PSTAR)\n"
-      "    does not cover a configuration. Default: False.\n"
+      "    Has no effect for this model (see stopping_power_source). Default: False.\n"
       "\n"
       "Returns\n"
       "-------\n"
@@ -392,8 +391,7 @@ NB_MODULE(track, m) {
       "ValueError\n"
       "    If radius_m is negative or non-finite, energy_MeV_u is not positive and finite, r_min_m or a0_m is\n"
       "    not > 0, d_min_Gy is not >= 0, electron_range_model is incompatible with the Katz models, a\n"
-      "    material ID is invalid, or the stopping-power source does not cover a configuration (and Bethe\n"
-      "    fallback is not allowed).");
+      "    material ID is invalid, or stopping_power_source is not a recognized source.");
 
   m.def(
       "radial_dose_cucinotta_extended_target",
@@ -516,13 +514,16 @@ NB_MODULE(track, m) {
       "stopping_power_source : str or StoppingPowerSource\n"
       "    Stopping-power source: \"default\", \"bethe\", \"pstar\" or \"icru\" (case-insensitive), or a\n"
       "    StoppingPowerSource value. Default: \"default\" (PSTAR when it covers the configuration, Bethe\n"
-      "    otherwise, which requires allow_bethe_fallback=True).\n"
+      "    otherwise, which requires allow_bethe_fallback=True). For the KATZ_POINT and\n"
+      "    KATZ_EXTENDED_TARGET models this argument is validated but has no effect (their doses do not\n"
+      "    depend on the stopping power, so no tabulated coverage is required).\n"
       "cartesian_product : bool\n"
       "    If True, sequence configuration axes are combined by Cartesian product instead of elementwise\n"
       "    broadcasting. Default: False.\n"
       "allow_bethe_fallback : bool\n"
       "    Allow falling back to the Bethe formula when the selected tabulated source (or the default PSTAR)\n"
-      "    does not cover a configuration. Default: False.\n"
+      "    does not cover a configuration. Has no effect for the KATZ_POINT and KATZ_EXTENDED_TARGET\n"
+      "    models. Default: False.\n"
       "\n"
       "Returns\n"
       "-------\n"
@@ -541,5 +542,6 @@ NB_MODULE(track, m) {
       "    parameter is invalid, a0_m is not below the maximum electron range for a Katz site configuration,\n"
       "    electron_range_model is incompatible with the Katz models, a material ID is\n"
       "    invalid, a model parameter not used by the selected model is given, or the stopping-power source\n"
-      "    does not cover a configuration (and Bethe fallback is not allowed).");
+      "    does not cover a configuration for a stopping-power-dependent model (and Bethe fallback is not\n"
+      "    allowed).");
 }

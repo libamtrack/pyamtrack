@@ -35,12 +35,18 @@ KATZ_FUNCTIONS = [
 ]
 NON_KATZ_FUNCTIONS = [name for name in RADIAL_DOSE_FUNCTIONS if name not in KATZ_FUNCTIONS]
 # Models whose dose actually depends on the stopping-power source passed to
-# libamtrack: radial_dose_katz_point and radial_dose_katz_extended_target give
-# identical Bethe/PSTAR results, so stopping-power-source tests must use these
-# (and assert that the sources differ) or they prove nothing.
+# libamtrack. radial_dose_katz_point and radial_dose_katz_extended_target are
+# the opposite: their libamtrack normalization uses no LET, so every source
+# gives identical results and no tabulated coverage may be demanded of them.
 STOPPING_POWER_SENSITIVE_FUNCTIONS = [
     "radial_dose_geiss",
+    "radial_dose_katz_site",
     "radial_dose_cucinotta_point",
+    "radial_dose_cucinotta_extended_target",
+]
+STOPPING_POWER_INSENSITIVE_FUNCTIONS = [
+    "radial_dose_katz_point",
+    "radial_dose_katz_extended_target",
 ]
 
 MODEL_PARAMETER_KWARGS = {
@@ -392,6 +398,72 @@ def test_default_source_requires_bethe_fallback_outside_pstar_range(name):
 def test_icru_rejects_unsupported_material(name):
     with pytest.raises(ValueError, match="ICRU"):
         call_model(name, material=24, stopping_power_source="icru")
+
+
+@pytest.mark.parametrize("name", STOPPING_POWER_INSENSITIVE_FUNCTIONS)
+@pytest.mark.parametrize("source", ["bethe", "pstar", "icru", "default"])
+def test_stopping_power_insensitive_models_ignore_source_when_covered(name, source):
+    np.testing.assert_array_equal(
+        call_model(name, stopping_power_source=source),
+        call_model(name, stopping_power_source="bethe"),
+    )
+
+
+@pytest.mark.parametrize("name", STOPPING_POWER_INSENSITIVE_FUNCTIONS)
+@pytest.mark.parametrize("source", ["pstar", "icru", "default"])
+def test_stopping_power_insensitive_models_do_not_require_tabulated_coverage(name, source):
+    # 20000 MeV/u is outside the PSTAR range for proton/water (~9922 MeV/u);
+    # the dose cannot depend on the source, so this must succeed (and match
+    # the explicit Bethe result) instead of raising "No PSTAR data…".
+    np.testing.assert_array_equal(
+        call_model(name, energy=20000.0, stopping_power_source=source),
+        call_model(name, energy=20000.0, stopping_power_source="bethe"),
+    )
+
+
+@pytest.mark.parametrize("name", STOPPING_POWER_INSENSITIVE_FUNCTIONS)
+def test_stopping_power_insensitive_models_do_not_require_icru_for_material(name):
+    # Material 24 has no ICRU data (see the sensitive-model test above).
+    np.testing.assert_array_equal(
+        call_model(name, material=24, stopping_power_source="icru"),
+        call_model(name, material=24, stopping_power_source="bethe"),
+    )
+
+
+@pytest.mark.parametrize("name", STOPPING_POWER_INSENSITIVE_FUNCTIONS)
+@pytest.mark.parametrize(
+    ("source", "error"),
+    [("bogus", ValueError), (True, TypeError), (None, TypeError)],
+)
+def test_stopping_power_insensitive_models_still_validate_source(name, source, error):
+    # Skipping coverage resolution must not silently accept invalid values.
+    with pytest.raises(error):
+        call_model(name, stopping_power_source=source)
+
+
+@pytest.mark.parametrize(
+    "model",
+    [track.RadialDoseModel.KATZ_POINT, track.RadialDoseModel.KATZ_EXTENDED_TARGET],
+)
+def test_unified_stopping_power_insensitive_models_do_not_require_coverage(model):
+    np.testing.assert_array_equal(
+        call_unified(model, energy=20000.0),
+        call_unified(model, energy=20000.0, stopping_power_source="bethe"),
+    )
+
+
+@pytest.mark.parametrize(
+    "model",
+    [
+        track.RadialDoseModel.GEISS,
+        track.RadialDoseModel.KATZ_SITE,
+        track.RadialDoseModel.CUCINOTTA_POINT,
+        track.RadialDoseModel.CUCINOTTA_EXTENDED_TARGET,
+    ],
+)
+def test_unified_stopping_power_sensitive_models_still_require_coverage(model):
+    with pytest.raises(ValueError, match="Bethe fallback"):
+        call_unified(model, energy=20000.0)
 
 
 @pytest.mark.parametrize("particle", [1001, pyamtrack.particles.from_string("electron"), True])
