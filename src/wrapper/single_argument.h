@@ -25,8 +25,8 @@ namespace nb = nanobind;
  * @throws std::runtime_error For other errors during processing of NumPy arrays.
  */
 inline nb::object wrap_function(Func func, const nb::object& input) {
-  // 1. Check for scalar types (float or int)
-  if (PyFloat_Check(input.ptr()) || PyLong_Check(input.ptr())) {
+  // 1. Check for scalar types (float or int, including NumPy scalars)
+  if (PyFloat_Check(input.ptr()) || PyLong_Check(input.ptr()) || is_numpy_scalar(input)) {
     double input_val = nb::cast<double>(input);
     double result = func(input_val);
     return nb::cast(result);
@@ -38,7 +38,8 @@ inline nb::object wrap_function(Func func, const nb::object& input) {
     results.reserve(nb::len(py_list));
 
     for (nb::handle item : py_list) {
-      if (!PyFloat_Check(item.ptr()) && !PyLong_Check(item.ptr())) {
+      if (!PyFloat_Check(item.ptr()) && !PyLong_Check(item.ptr()) &&
+          !is_numpy_scalar(nb::cast<nb::object>(item))) {
         throw nb::type_error("List elements must be float or int.");
       }
       double item_val = nb::cast<double>(item);

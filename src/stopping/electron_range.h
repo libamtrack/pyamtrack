@@ -51,7 +51,7 @@ std::vector<std::string> get_models();
  * @return ElectronRangeModel The selected model.
  * @throws std::invalid_argument If the model name is not found.
  */
-ElectronRangeModel parse_model_name(const std::string& model_name);
+ElectronRangeModel parse_model_name(const std::string& model_name, const std::string& argument_name = "model");
 
 /**
  * @brief Convert a model name to its corresponding numerical ID.
@@ -63,8 +63,8 @@ int get_model_id(const std::string& model_name);
 /**
  * @brief Validate and normalize a scalar, list, or integer NumPy-array model argument.
  */
-void validate_model_argument(const nb::object& argument);
-nb::object parse_model_argument(const nb::object& argument);
+void validate_model_argument(const nb::object& argument, const std::string& argument_name = "model");
+nb::object parse_model_argument(const nb::object& argument, const std::string& argument_name = "model");
 
 /**
  * @brief Calculate the maximum electron range in a material.

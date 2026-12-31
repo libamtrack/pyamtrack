@@ -7,6 +7,7 @@
 
 #include "../wrapper/cartesian_product.h"
 #include "../wrapper/multi_argument.h"
+#include "../wrapper/utils.h"
 
 extern "C" {
 #include "AT_ProtonAnalyticalModels.h"
@@ -15,7 +16,12 @@ extern "C" {
 nb::object dose_bortfeld(const nb::object& depth_cm, const nb::object& fluence_cm2, const nb::object& energy_MeV,
                          const nb::object& energy_spread_fraction, const nb::object& material, const nb::object& eps,
                          bool cartesian_product) {
-  validate_material_argument(material);
+  validate_numeric_argument(depth_cm, "depth_cm");
+  validate_numeric_argument(fluence_cm2, "fluence_cm2");
+  validate_numeric_argument(energy_MeV, "energy_MeV");
+  validate_numeric_argument(energy_spread_fraction, "energy_spread_fraction");
+  validate_numeric_argument(eps, "eps");
+  validate_vectorized_argument(material, validate_material_scalar, "material", true);
 
   std::vector<nb::object> arguments_vector;
   arguments_vector.push_back(depth_cm);

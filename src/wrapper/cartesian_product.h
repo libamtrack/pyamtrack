@@ -74,28 +74,52 @@ inline std::pair<std::vector<std::vector<nb::object>>, std::vector<size_t>> pars
 
   array_inputs.reserve(input.size());
 
-  for (const auto& argument : input) {
+  for (const auto& raw_argument : input) {
+    // nanobind converts dtypes (e.g. int to double) for NumPy arrays but not
+    // for plain buffers such as array.array('i'). 0-D arrays become scalars
+    // and strided views are made C-contiguous.
+    const nb::object argument = normalize_array_layout(raw_argument);
+
     // 1. Check for list
     if (nb::isinstance<nb::list>(argument)) {
       auto list = nb::cast<nb::list>(argument);
       std::vector<nb::object> tmp;
       tmp.reserve(nb::len(list));
-      for (auto item : list) tmp.push_back(nb::cast(item));
+      // List elements may be 0-D arrays; unwrap them to scalars.
+      for (auto item : list) tmp.push_back(normalize_array_layout(nb::cast<nb::object>(item)));
       array_inputs.push_back(std::move(tmp));
 
       output_shape.push_back(nb::len(list));
     }
     // 2. Check for ndarray
     else if (nb::isinstance<nb::ndarray<>>(argument)) {
-      if (check_int_dtype(argument)) {
+      if (nb::isinstance<nb::ndarray<uint64_t>>(argument)) {
+        // Values above the long long range would wrap to negative numbers.
+        process_array<uint64_t>(argument, array_inputs, output_shape);
+      } else if (check_int_dtype(argument)) {
         process_array<long long>(argument, array_inputs, output_shape);
       } else {
         process_array<double>(argument, array_inputs, output_shape);
       }
+    }
+    // 2b. DLPack-incompatible arrays (object/unicode dtypes are invisible
+    // to nb::ndarray checks): flatten via Python, recording the shape.
+    else if (is_numpy_array(argument)) {
+      for (auto dim : nb::cast<nb::tuple>(argument.attr("shape"))) {
+        output_shape.push_back(nb::cast<size_t>(dim));
+      }
+      auto flat = nb::cast<nb::list>(argument.attr("ravel")().attr("tolist")());
+      std::vector<nb::object> tmp;
+      tmp.reserve(nb::len(flat));
+      for (auto item : flat) tmp.push_back(nb::cast(item));
+      array_inputs.push_back(std::move(tmp));
+    }
 
-      // 3. Check for scalar
-    } else if (nb::isinstance<nb::float_>(argument) || nb::isinstance<nb::int_>(argument)) {
-      array_inputs.push_back({argument});
+    // 3. Check for scalar (including NumPy scalars such as np.float32,
+    // which are not Python float/int; unwrap them to Python scalars).
+    else if (nb::isinstance<nb::float_>(argument) || nb::isinstance<nb::int_>(argument) ||
+             is_numpy_scalar(argument)) {
+      array_inputs.push_back({normalize_numpy_scalar(argument)});
     } else {
       // Handle unsupported types
       throw nb::type_error("Input must be a float, int, list, or NumPy array.");
@@ -150,11 +174,11 @@ inline nb::object wrap_cartesian_product_function(const MultiargumentFunc& func,
   double* results = new double[output_size];
   std::vector<std::variant<double, int>> args(num_inputs);
 
-  auto assign_val = [&](nb::handle val, int j) {
-    if (nb::isinstance<nb::float_>(val)) {
-      args[j] = nb::cast<double>(val);
-    } else if (nb::isinstance<nb::int_>(val)) {
-      args[j] = nb::cast<int>(val);
+  auto assign_val = [&](const nb::object& val, int j) {
+    // List elements may still be NumPy scalars (e.g. np.float32), which are
+    // not Python float/int; to_numeric_variant handles both.
+    if (nb::isinstance<nb::float_>(val) || nb::isinstance<nb::int_>(val) || is_numpy_scalar(val)) {
+      args[j] = to_numeric_variant(val);
     } else {
       throw nb::type_error("All arguments must be int or float at the deepest level.");
     }

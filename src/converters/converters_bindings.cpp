@@ -191,8 +191,10 @@ const char* dose_from_fluence_doc = R"pbdoc(
     material : int or Material, list, or numpy.ndarray, optional
         Target material. The default is material ID 1.
 
-    stopping_power_source : int, StoppingPowerSource, or str, optional
-        Stopping-power data source. Supported values are:
+    stopping_power_source : int, StoppingPowerSource, str, list, or numpy.ndarray, optional
+        Stopping-power data source, or a list/array of sources evaluated
+        elementwise (or in combinations when ``cartesian_product=True``).
+        Supported values are:
 
         - ``0``, ``"default"``, or ``StoppingPowerSource.DEFAULT``:
           automatically select an available source.
@@ -235,8 +237,10 @@ const char* fluence_from_dose_doc = R"pbdoc(
     material : int or Material, list, or numpy.ndarray, optional
         Target material. The default is material ID 1.
 
-    stopping_power_source : int, StoppingPowerSource, or str, optional
-        Stopping-power data source. Supported values are:
+    stopping_power_source : int, StoppingPowerSource, str, list, or numpy.ndarray, optional
+        Stopping-power data source, or a list/array of sources evaluated
+        elementwise (or in combinations when ``cartesian_product=True``).
+        Supported values are:
 
         - ``0``, ``"default"``, or ``StoppingPowerSource.DEFAULT``:
           automatically select an available source.

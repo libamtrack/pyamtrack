@@ -34,6 +34,7 @@ enum class StoppingPowerSource { Default = 0, Bethe = 1, PSTAR = 2, ICRU = 3 };
  *                      ("default", "bethe", "pstar", "icru").
  * @param cartesian_product  Whether to compute cartesian product over arguments.
  * @param allow_bethe_fallback  Whether to allow Bethe fallback when tabular data is requested but not available.
+ *                      Explicitly requested Bethe is always allowed.
  * @param full_output  Whether to return a tuple of values and resolved source IDs.
  * @return              Mass stopping power in MeV*cm2/g.
  */
@@ -54,6 +55,7 @@ nb::object mass_stopping_power(const nb::object& energy_MeV, const nb::object& p
  *                      ("default", "bethe", "pstar", "icru").
  * @param cartesian_product  Whether to compute cartesian product over arguments.
  * @param allow_bethe_fallback  Whether to allow Bethe fallback when tabular data is requested but not available.
+ *                      Explicitly requested Bethe is always allowed.
  * @param full_output  Whether to return a tuple of values and resolved source IDs.
  * @return              Stopping power in keV/um.
  */
@@ -61,7 +63,18 @@ nb::object stopping_power(const nb::object& energy_MeV, const nb::object& partic
                           const nb::object& source, bool cartesian_product, bool allow_bethe_fallback,
                           bool full_output);
 
-long parse_stopping_power_source(const nb::object& source);
+long parse_stopping_power_source(const nb::object& source, const std::string& argument_name = "source");
+
+// Scalar validator suitable for validate_vectorized_argument: accepts the
+// same values as parse_stopping_power_source, reported under argument_name.
+void validate_stopping_power_source_scalar(const nb::object& source, const std::string& argument_name);
+
+// Vectorised counterpart of parse_stopping_power_source: lists and NumPy
+// arrays are converted elementwise to source IDs (arrays keep their shape for
+// Cartesian products; integer-dtype arrays are passed through unchanged);
+// scalars become a single ID.
+nb::object parse_stopping_power_source_argument(const nb::object& source,
+                                                  const std::string& argument_name = "source");
 
 long select_stopping_power_source(long source, long material_no, long particle_no);
 

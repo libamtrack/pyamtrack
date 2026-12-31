@@ -8,48 +8,91 @@
 
 #include "../wrapper/cartesian_product.h"
 #include "../wrapper/multi_argument.h"
+#include "../wrapper/utils.h"
 
 extern "C" {
 #include "AT_ProtonAnalyticalModels.h"
 }
 
+int parse_averaging_scalar(const nb::object& averaging, const std::string& argument_name = "averaging") {
+  if (nb::isinstance<Averaging>(averaging)) {
+    return static_cast<int>(nb::cast<Averaging>(averaging));
+  }
+
+  if (nb::isinstance<nb::str>(averaging)) {
+    std::string averaging_string = nb::cast<std::string>(averaging);
+    std::transform(averaging_string.begin(), averaging_string.end(), averaging_string.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    if (averaging_string == "dose") {
+      return static_cast<int>(Averaging::Dose);
+    }
+    if (averaging_string == "track") {
+      return static_cast<int>(Averaging::Track);
+    }
+    throw std::invalid_argument(argument_name + " must be \"dose\" or \"track\", got: " + averaging_string);
+  }
+
+  throw nb::type_error((argument_name + " must be an Averaging enum value or a string").c_str());
+}
+
+void validate_averaging_scalar(const nb::object& averaging, const std::string& argument_name) {
+  parse_averaging_scalar(averaging, argument_name);
+}
+
+nb::object parse_averaging_argument(const nb::object& averaging) {
+  if (nb::isinstance<nb::list>(averaging)) {
+    nb::list values = nb::cast<nb::list>(averaging);
+    nb::list parsed_values;
+    for (size_t i = 0; i < values.size(); ++i) {
+      parsed_values.append(parse_averaging_argument(values[i]));
+    }
+    return parsed_values;
+  }
+
+  if (is_numpy_array(averaging)) {
+    if (check_int_dtype(averaging)) {
+      return averaging;
+    }
+    return parse_array_elements(averaging, [](const nb::object& value) { return parse_averaging_scalar(value); });
+  }
+
+  if (nb::isinstance<nb::ndarray<>>(averaging)) {
+    nb::object converted_averaging = as_numpy_array_if_ndarray_like(averaging);
+    if (converted_averaging.ptr() != averaging.ptr()) {
+      return parse_averaging_argument(converted_averaging);
+    }
+  }
+
+  return nb::cast(parse_averaging_scalar(averaging));
+}
+
 nb::object let_wilkens(const nb::object& depth_cm, const nb::object& energy_MeV,
                        const nb::object& energy_spread_fraction, const nb::object& material,
                        const nb::object& averaging, bool cartesian_product) {
-  bool dose_averaged;
-  if (nb::isinstance<Averaging>(averaging)) {
-    dose_averaged = (nb::cast<Averaging>(averaging) == Averaging::Dose);
-  } else if (nb::isinstance<nb::str>(averaging)) {
-    std::string avg_str = nb::cast<std::string>(averaging);
-    std::transform(avg_str.begin(), avg_str.end(), avg_str.begin(),
-                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    if (avg_str == "dose")
-      dose_averaged = true;
-    else if (avg_str == "track")
-      dose_averaged = false;
-    else
-      throw std::invalid_argument("averaging must be \"dose\" or \"track\", got: " + avg_str);
-  } else {
-    throw nb::type_error("averaging must be an Averaging enum value or a string");
-  }
-
-  validate_material_argument(material);
+  validate_numeric_argument(depth_cm, "depth_cm");
+  validate_numeric_argument(energy_MeV, "energy_MeV");
+  validate_numeric_argument(energy_spread_fraction, "energy_spread_fraction");
+  validate_vectorized_argument(material, validate_material_scalar, "material", true);
+  validate_vectorized_argument(averaging, validate_averaging_scalar, "averaging", true);
 
   std::vector<nb::object> arguments_vector;
   arguments_vector.push_back(depth_cm);
   arguments_vector.push_back(energy_MeV);
   arguments_vector.push_back(energy_spread_fraction);
   arguments_vector.push_back(parse_material_argument(material));
+  arguments_vector.push_back(parse_averaging_argument(averaging));
 
-  auto let_wilkens_vector = [dose_averaged](const std::vector<std::variant<double, int>>& vec) -> double {
-    if (vec.size() < 4) {
-      throw std::invalid_argument("Input vector must have at least four elements.");
+  auto let_wilkens_vector = [](const std::vector<std::variant<double, int>>& vec) -> double {
+    if (vec.size() < 5) {
+      throw std::invalid_argument("Input vector must have at least five elements.");
     }
 
     double depth = variant_cast<double>(vec[0]);
     double E = variant_cast<double>(vec[1]);
     double spread_frac = variant_cast<double>(vec[2]);
     int mat_id = variant_cast<int>(vec[3]);
+    int averaging_id = variant_cast<int>(vec[4]);
+    bool dose_averaged = averaging_id == static_cast<int>(Averaging::Dose);
 
     if (depth < 0.0)
       throw std::invalid_argument("depth_cm must be >= 0. Negative depth has no physical meaning: got " +

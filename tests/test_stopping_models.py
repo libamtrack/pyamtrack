@@ -46,7 +46,7 @@ def test_model_constants_are_available():
 
 def test_invalid_model(electron_energy_MeV):
     """Test handling of invalid model names."""
-    with pytest.raises(ValueError, match="Unknown model name: invalid_model"):
+    with pytest.raises(ValueError, match="model: Unknown model name: invalid_model"):
         stopping.electron_range(electron_energy_MeV, model="invalid_model")
     with pytest.raises(TypeError):
         stopping.electron_range(electron_energy_MeV, model=None)
@@ -172,3 +172,33 @@ def test_material_independence(electron_energy_MeV, models):
     for model in models:
         ranges = [stopping.electron_range(electron_energy_MeV, material=m, model=model) for m in materials]
         assert all(r > 0 for r in ranges), f"{model} failed with some material"
+
+
+def test_electron_range_validates_vectorized_materials_and_models():
+    materials = np.array([1, 2])
+    models = np.array([7, 8])
+
+    values = stopping.electron_range(100.0, material=materials, model=models)
+    expected = np.array(
+        [
+            stopping.electron_range(100.0, material=int(material), model=int(model))
+            for material, model in zip(materials, models)
+        ]
+    )
+
+    np.testing.assert_allclose(values, expected)
+
+
+def test_electron_range_rejects_invalid_vectorized_model():
+    with pytest.raises(ValueError, match="model: Invalid electron range model ID: 999"):
+        stopping.electron_range(100.0, model=np.array([7, 999]))
+
+
+def test_string_model_arrays_are_rejected_with_dtype_error():
+    with pytest.raises(TypeError, match="model NumPy arrays must have an integer dtype"):
+        stopping.electron_range(100.0, model=np.array(["tabata", "scholz"]))
+
+
+def test_electron_range_rejects_invalid_vectorized_material():
+    with pytest.raises(ValueError, match="material: invalid material ID: 999"):
+        stopping.electron_range(100.0, material=np.array([1, 999]))
