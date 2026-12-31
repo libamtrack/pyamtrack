@@ -159,6 +159,21 @@ inline nb::object as_numpy_array_if_ndarray_like(const nb::object& argument) {
   }
 }
 
+// Prepares an array argument for the wrappers, which read the data buffer
+// directly: 0-D arrays are unwrapped to scalars, strided views and transposes
+// are copied to a C-contiguous array (dense arrays are not copied). Everything
+// that is not array-like is returned unchanged.
+inline nb::object normalize_array_layout(const nb::object& argument) {
+  // Plain Python numbers are never array-like; skip the costly array checks.
+  if (PyFloat_Check(argument.ptr()) || PyLong_Check(argument.ptr())) return argument;
+
+  const nb::object array = as_numpy_array_if_ndarray_like(argument);
+  if (!is_numpy_array(array)) return array;
+  // Must come first: ascontiguousarray turns 0-D arrays into 1-D ones.
+  if (nb::cast<size_t>(array.attr("ndim")) == 0) return array.attr("item")();
+  return nb::module_::import_("numpy").attr("ascontiguousarray")(array);
+}
+
 // Rejects a list element that is itself a sequence. Lists are flat sequences of
 // values; multidimensional input must be a NumPy array.
 inline void reject_nested_sequence(const nb::object& item, const std::string& argument_name) {

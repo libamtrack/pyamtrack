@@ -197,9 +197,8 @@ inline nb::object parse_material_argument(const nb::object& argument) {
       // downstream; convert elementwise to an ID array of the same shape.
       return parse_array_elements(argument, parse_material_argument);
     }
-    // Views such as arr[::2] or transposes are not C-contiguous and are
-    // rejected downstream; materialise a dense copy (no-op if already dense).
-    return nb::module_::import_("numpy").attr("ascontiguousarray")(argument);
+    // Strided views and transposes are made C-contiguous by the wrappers.
+    return argument;
   }
 
   if (nb::isinstance<nb::ndarray<>>(argument)) {

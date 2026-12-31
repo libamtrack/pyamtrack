@@ -56,8 +56,8 @@ inline nb::object wrap_multiargument_function(const MultiargumentFunc& func, con
   normalized_input.reserve(input_in.size());
   for (const auto& raw_argument : input_in) {
     // nanobind converts dtypes (e.g. int to double) for NumPy arrays but not
-    // for plain buffers such as array.array('i').
-    const nb::object argument = as_numpy_array_if_ndarray_like(raw_argument);
+    // for plain buffers such as array.array('i'). 0-D arrays become scalars.
+    const nb::object argument = normalize_array_layout(raw_argument);
     if (is_numpy_array(argument) && !nb::isinstance<nb::ndarray<>>(argument)) {
       normalized_input.push_back(argument.attr("tolist")());
     } else {
@@ -140,8 +140,9 @@ inline nb::object wrap_multiargument_function(const MultiargumentFunc& func, con
         for (const auto& argument : arguments) {
           if (const auto* list = std::get_if<nb::list>(&argument)) {
             // List elements are not normalized above, so they may still be
-            // NumPy scalars; to_numeric_variant handles both.
-            nb::object item = (*list)[i];
+            // 0-D arrays (unwrapped here) or NumPy scalars (handled by
+            // to_numeric_variant).
+            const nb::object item = normalize_array_layout((*list)[i]);
             arguments_vector.push_back(to_numeric_variant(item));
           } else {
             arguments_vector.emplace_back(std::get<DoubleArray>(argument)(i));

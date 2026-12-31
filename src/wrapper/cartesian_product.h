@@ -76,15 +76,17 @@ inline std::pair<std::vector<std::vector<nb::object>>, std::vector<size_t>> pars
 
   for (const auto& raw_argument : input) {
     // nanobind converts dtypes (e.g. int to double) for NumPy arrays but not
-    // for plain buffers such as array.array('i').
-    const nb::object argument = as_numpy_array_if_ndarray_like(raw_argument);
+    // for plain buffers such as array.array('i'). 0-D arrays become scalars
+    // and strided views are made C-contiguous.
+    const nb::object argument = normalize_array_layout(raw_argument);
 
     // 1. Check for list
     if (nb::isinstance<nb::list>(argument)) {
       auto list = nb::cast<nb::list>(argument);
       std::vector<nb::object> tmp;
       tmp.reserve(nb::len(list));
-      for (auto item : list) tmp.push_back(nb::cast(item));
+      // List elements may be 0-D arrays; unwrap them to scalars.
+      for (auto item : list) tmp.push_back(normalize_array_layout(nb::cast<nb::object>(item)));
       array_inputs.push_back(std::move(tmp));
 
       output_shape.push_back(nb::len(list));
