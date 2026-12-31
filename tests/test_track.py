@@ -5,7 +5,7 @@
 model (radial_dose_katz_point, radial_dose_geiss, radial_dose_katz_site,
 radial_dose_cucinotta_point, radial_dose_katz_extended_target,
 radial_dose_cucinotta_extended_target) plus the unified
-`radial_dose(model, target)` dispatcher — wrap libamtrack's AT_D_RDD_Gy.
+`radial_dose(model=...)` dispatcher — wrap libamtrack's AT_D_RDD_Gy.
 """
 
 import numpy as np
@@ -163,6 +163,12 @@ def test_radius_list_and_numpy_array_are_equivalent():
     )
 
 
+def test_radius_tuple_is_rejected():
+    # Only scalar, list and 1-D NumPy array radii are documented/accepted.
+    with pytest.raises(TypeError, match="radius_m"):
+        call_model("radial_dose_katz_point", radius=(1e-9, 1e-8))
+
+
 def test_scalar_radius_drops_radius_axis_for_vector_configurations():
     dose = call_model("radial_dose_katz_point", radius=1e-8, energy=[10.0, 100.0])
 
@@ -240,6 +246,15 @@ def test_model_parameters_reject_invalid_values(parameters):
 def test_model_parameters_must_be_numbers():
     with pytest.raises(TypeError, match="r_min_m"):
         call_model("radial_dose_katz_point", r_min_m="small")
+
+
+@pytest.mark.parametrize("name,parameters", MODEL_PARAMETER_KWARGS.items())
+def test_per_model_parameters_reject_none(name, parameters):
+    # The per-model defaults are literal numbers; None (which selects the
+    # libamtrack default only in the unified radial_dose) raises TypeError.
+    for parameter in parameters:
+        with pytest.raises(TypeError):
+            call_model(name, **{parameter: None})
 
 
 @pytest.mark.parametrize("name", KATZ_FUNCTIONS)
@@ -476,7 +491,7 @@ def test_invalid_materials_are_rejected(material):
         call_model("radial_dose_katz_point", material=material)
 
 
-# --- radial dose: unified radial_dose(model, target) ---
+# --- radial dose: unified radial_dose(model=...) ---
 
 
 @pytest.mark.parametrize("model,name", UNIFIED_COMBOS)

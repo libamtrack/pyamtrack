@@ -125,7 +125,7 @@ bound, plus one function per libamtrack radial dose model:
   cartesian_product=False)` — maximum delta-electron range in meters;
   the same quantity as `stopping.electron_range`.
 - `radial_dose_katz_point(radius_m, energy_MeV_u, particle, material=1,
-  r_min_m=None, d_min_Gy=None, electron_range_model=None,
+  r_min_m=1e-10, d_min_Gy=1e-10, electron_range_model=None,
   stopping_power_source="default", cartesian_product=False,
   allow_bethe_fallback=False)`,
   `radial_dose_katz_site(...)`, `radial_dose_katz_extended_target(...)`,
@@ -298,21 +298,24 @@ lists the currently bound functions or constructors that use the argument.
 ### `model`
 
 - **Meaning:** Selectable calculation model.
-- **Type:** A function-specific model name (`str` — case-insensitive for
-  `stopping.electron_range`), model ID (`int`),
+- **Type:** A model name (`str` — case-insensitive), model ID (`int`),
   `stopping.ElectronRangeModel` enum value, or supported list/NumPy array of
-  model selectors.
-- **Used by:** `stopping.electron_range`, `track.point_target`,
-  `track.site_target`, and `track.extended_target`.
-- **Default:** `"tabata"` (model ID `7`) for `stopping.electron_range`;
-  track target functions have function-specific defaults.
+  model selectors. In `track.radial_dose`, instead, a single
+  `track.RadialDoseModel` enum value (strings/integers are rejected); see the
+  `pyamtrack.track` inventory above.
+- **Used by:** `stopping.electron_range` and `track.track_width` (electron
+  range models), and `track.radial_dose` (`RadialDoseModel`).
+- **Default:** `"tabata"` (model ID `7`) for `stopping.electron_range` and
+  `track.track_width`; `RadialDoseModel.KATZ_POINT` for
+  `track.radial_dose`.
 - **Current names:** `"butts_katz"`, `"waligorski"`, `"geiss"`, `"scholz"`,
-  `"edmund"`, `"tabata"`, and `"scholz_new"` for `stopping.electron_range`.
+  `"edmund"`, `"tabata"`, and `"scholz_new"` for `stopping.electron_range`
+  and `track.track_width`.
 - **Rules:** Accepted names, IDs, enum values, and defaults are defined by
   each function. Use `model` when the argument selects the implementation or
-  theoretical model used for a calculation. Track target functions accept
-  the family names `"katz"`, `"cucinotta"`, and `"geiss"`; unsupported
-  family/target combinations raise `NotImplementedError`.
+  theoretical model used for a calculation. Unknown electron-range model
+  names/IDs raise `ValueError`; values of the wrong type (including `bool`)
+  raise `TypeError`.
 
 ### `name`
 
@@ -337,7 +340,8 @@ lists the currently bound functions or constructors that use the argument.
 
 - **Meaning:** Lower integration limit (minimum radius) of a radial dose
   distribution model.
-- **Type:** Number or `None`.
+- **Type:** Number in the per-model functions (`None` raises `TypeError`);
+  number or `None` in the unified `track.radial_dose`.
 - **Used by:** `track.radial_dose_katz_point`,
   `track.radial_dose_cucinotta_point`,
   `track.radial_dose_katz_extended_target`,
@@ -350,7 +354,8 @@ lists the currently bound functions or constructors that use the argument.
 
 - **Meaning:** Core diameter / target size of a radial dose distribution
   model.
-- **Type:** Number or `None`.
+- **Type:** Number in the per-model functions (`None` raises `TypeError`);
+  number or `None` in the unified `track.radial_dose`.
 - **Used by:** `track.radial_dose_geiss`, `track.radial_dose_katz_site`,
   `track.radial_dose_katz_extended_target`,
   `track.radial_dose_cucinotta_extended_target`, and the unified
@@ -362,7 +367,8 @@ lists the currently bound functions or constructors that use the argument.
 
 - **Meaning:** Lower dose floor of a radial dose distribution model: positive
   doses below it are raised to `d_min_Gy` (it never lowers a dose to 0).
-- **Type:** Number or `None`.
+- **Type:** Number in the per-model functions (`None` raises `TypeError`);
+  number or `None` in the unified `track.radial_dose`.
 - **Used by:** all `track` radial dose functions except
   `track.radial_dose_geiss`, and the unified `track.radial_dose`.
 - **Default:** The libamtrack default for the selected function (literal default in the per-model signatures; `None` in the unified `track.radial_dose`).

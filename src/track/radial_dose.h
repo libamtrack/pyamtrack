@@ -103,8 +103,8 @@ nb::object radial_dose_katz_point(const nb::object& radius_m, const nb::object& 
  * @brief Calculate radial dose distribution D(r) in Gy using Geiss' model.
  *
  * Wraps RDD_Geiss via AT_D_RDD_Gy from libamtrack. In the unified
- * radial_dose() dispatcher this model is only available for
- * target="extended".
+ * radial_dose() dispatcher this model is selected with
+ * model=RadialDoseModel::Geiss.
  *
  * @param radius_m Distance from the particle path in meters; the result
  * axis (scalar drops the axis, sequence appends it last).
@@ -132,8 +132,8 @@ nb::object radial_dose_geiss(const nb::object& radius_m, const nb::object& energ
  *
  * Wraps RDD_KatzSite via AT_D_RDD_Gy from libamtrack.
  *
- * @param radius_m Site radius in meters; the result axis (scalar drops
- * the axis, sequence appends it last).
+ * @param radius_m Distance from the particle path in meters; the result
+ * axis (scalar drops the axis, sequence appends it last).
  * @param energy_MeV_u Kinetic energy per nucleon in MeV/u.
  * @param particle Particle (Ion).
  * @param material Material ID or Material object.

@@ -167,7 +167,7 @@ struct SequenceOrScalar {
   bool is_sequence = false;
 };
 
-// Splits a scalar / list / tuple / 0-D or 1-D NumPy array argument into elements.
+// Splits a scalar / list / 0-D or 1-D NumPy array argument into elements.
 SequenceOrScalar to_sequence_or_scalar(const nb::object& argument, const char* argument_name) {
   SequenceOrScalar result;
   if (nb::isinstance<nb::list>(argument)) {
@@ -178,10 +178,6 @@ SequenceOrScalar to_sequence_or_scalar(const nb::object& argument, const char* a
     }
     result.is_sequence = true;
     return result;
-  }
-  if (PyTuple_Check(argument.ptr())) {
-    nb::object as_list = nb::module_::import_("builtins").attr("list")(argument);
-    return to_sequence_or_scalar(as_list, argument_name);
   }
   if (is_numpy_array(argument)) {
     const size_t ndim = nb::cast<size_t>(argument.attr("ndim"));
