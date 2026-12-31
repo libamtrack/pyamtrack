@@ -321,3 +321,20 @@ def test_stopping_power_supports_string_source_arrays(function, source):
 def test_icru_rejects_helium_energy_above_table_range(function):
     with pytest.raises(ValueError, match="outside the ICRU range"):
         function(250.0 * HELIUM.atomic_weight + 0.001, particle=HELIUM, source="icru")
+
+
+@pytest.mark.parametrize("function", [pyamtrack.stopping.mass_stopping_power, pyamtrack.stopping.stopping_power])
+@pytest.mark.parametrize("source", ["bethe", 1, pyamtrack.stopping.StoppingPowerSource.BETHE])
+@pytest.mark.parametrize("material", [1, 24])
+def test_explicit_bethe_does_not_require_fallback_flag(function, source, material):
+    value, source_id = function(100.0, particle=PROTON, material=material, source=source, full_output=True)
+
+    assert source_id == 1
+    assert value == function(100.0, particle=PROTON, material=material, source=source, allow_bethe_fallback=True)
+
+
+@pytest.mark.parametrize("function", [pyamtrack.stopping.mass_stopping_power, pyamtrack.stopping.stopping_power])
+@pytest.mark.parametrize("source", ["default", ["bethe", "default"]])
+def test_default_source_still_requires_flag_for_bethe_fallback(function, source):
+    with pytest.raises(ValueError, match="Bethe fallback is not allowed"):
+        function(100.0, particle=PROTON, material=24, source=source)
