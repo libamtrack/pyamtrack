@@ -129,7 +129,10 @@ nb::object radial_dose_geiss(const nb::object& radius_m, const nb::object& energ
  * @param energy_MeV_u Kinetic energy per nucleon in MeV/u.
  * @param particle Particle (Ion).
  * @param material Material ID or Material object.
- * @param a0_m Site radius parameter in meters. Default: 5e-8.
+ * @param a0_m Site radius parameter in meters. Default: 5e-8. Must be
+ * below the maximum electron range for the configuration (energy,
+ * material and electron_range_model dependent); otherwise the outer
+ * shell [a0_m, r_max] is empty and a ValueError is raised.
  * @param d_min_Gy Lower dose floor in Gy; positive doses below it are
  * raised to d_min_Gy (a computed dose of exactly 0 stays 0). Default: 1e-10.
  * @param electron_range_model Electron range model; None selects

@@ -225,7 +225,9 @@ NB_MODULE(track, m) {
       "material : int, Material or array_like\n"
       "    Material ID or Material object. Scalar or broadcastable sequence. Default: 1 (water).\n"
       "a0_m : float\n"
-      "    Site radius parameter in meters. Must be > 0 and finite. Default: 5e-8.\n"
+      "    Site radius parameter in meters. Must be > 0 and finite, and below the maximum electron range\n"
+      "    for the configuration (which depends on energy_MeV_u, material and electron_range_model);\n"
+      "    otherwise the outer shell [a0_m, r_max] is empty. Default: 5e-8.\n"
       "d_min_Gy : float\n"
       "    Lower dose floor in Gy; positive doses below it are raised to d_min_Gy (a computed dose of exactly 0\n"
       "    stays 0). Must be >= 0 and finite. Default: 1e-10.\n"
@@ -256,7 +258,8 @@ NB_MODULE(track, m) {
       "    stopping_power_source has an unsupported type, or if radius_m / a model parameter is not numeric.\n"
       "ValueError\n"
       "    If radius_m is negative or non-finite, energy_MeV_u is not positive and finite, a0_m is not > 0,\n"
-      "    d_min_Gy is not >= 0, electron_range_model is incompatible with the Katz models, a material ID is\n"
+      "    a0_m is not below the maximum electron range for a configuration, d_min_Gy is not >= 0,\n"
+      "    electron_range_model is incompatible with the Katz models, a material ID is\n"
       "    invalid, or the stopping-power source does not cover a configuration (and Bethe fallback is not\n"
       "    allowed).");
 
@@ -535,7 +538,8 @@ NB_MODULE(track, m) {
       "    parameter is not numeric.\n"
       "ValueError\n"
       "    If radius_m is negative or non-finite, energy_MeV_u is not positive and finite, a given model\n"
-      "    parameter is invalid, electron_range_model is incompatible with the Katz models, a material ID is\n"
+      "    parameter is invalid, a0_m is not below the maximum electron range for a Katz site configuration,\n"
+      "    electron_range_model is incompatible with the Katz models, a material ID is\n"
       "    invalid, a model parameter not used by the selected model is given, or the stopping-power source\n"
       "    does not cover a configuration (and Bethe fallback is not allowed).");
 }

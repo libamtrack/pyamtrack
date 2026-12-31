@@ -300,6 +300,50 @@ def test_invalid_energies_are_rejected(energy):
         call_model("radial_dose_katz_point", energy=energy, stopping_power_source="bethe")
 
 
+def test_radial_dose_katz_site_rejects_a0_not_below_electron_range():
+    # The waligorski electron range in water at 0.1 MeV/u is ~1.17e-8 m,
+    # below the default a0_m=5e-8 m: the outer shell [a0_m, r_max] is empty.
+    with pytest.raises(ValueError, match="must exceed a0_m") as excinfo:
+        call_model("radial_dose_katz_site", radius=1e-9, energy=0.1, allow_bethe_fallback=True)
+
+    message = str(excinfo.value)
+    assert "energy_MeV_u=0.1" in message
+    assert "a0_m=5e-08" in message
+    assert "1.16663e-08" in message
+
+
+def test_radial_dose_katz_site_a0_below_electron_range_succeeds_at_low_energy():
+    dose = call_model("radial_dose_katz_site", radius=1e-9, energy=0.1, a0_m=1e-8, allow_bethe_fallback=True)
+    assert np.isfinite(dose)
+    assert dose > 0.0
+
+    # Still above the ~1.17e-8 m range, so still rejected.
+    with pytest.raises(ValueError, match="must exceed a0_m"):
+        call_model("radial_dose_katz_site", radius=1e-9, energy=0.1, a0_m=2e-8, allow_bethe_fallback=True)
+
+
+def test_radial_dose_katz_site_low_energy_failure_names_offending_configuration():
+    with pytest.raises(ValueError, match="must exceed a0_m") as excinfo:
+        call_model("radial_dose_katz_site", radius=1e-9, energy=[1.0, 0.1], allow_bethe_fallback=True)
+
+    assert "energy_MeV_u=0.1" in str(excinfo.value)
+
+
+def test_radial_dose_katz_site_electron_range_check_applies_through_unified_radial_dose():
+    with pytest.raises(ValueError, match="must exceed a0_m"):
+        call_unified(track.RadialDoseModel.KATZ_SITE, radius=1e-9, energy=0.1, allow_bethe_fallback=True)
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["radial_dose_geiss", "radial_dose_katz_extended_target", "radial_dose_cucinotta_extended_target"],
+)
+def test_other_a0_models_are_not_affected_by_katz_site_range_check(name):
+    dose = call_model(name, radius=1e-9, energy=0.1, allow_bethe_fallback=True)
+
+    assert np.isfinite(dose)
+
+
 def test_pstar_rejects_energy_outside_table_range():
     with pytest.raises(ValueError, match="outside the PSTAR range"):
         call_model("radial_dose_katz_point", energy=20000.0, stopping_power_source="pstar")

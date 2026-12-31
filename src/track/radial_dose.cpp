@@ -4,6 +4,7 @@
 #include <array>
 #include <cctype>
 #include <cmath>
+#include <cstdio>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -120,6 +121,14 @@ std::string er_model_name(long model) {
 
 bool is_katz_compatible(long model) {
   return model == ER_ButtsKatz || model == ER_Waligorski || model == ER_Edmund;
+}
+
+// Format a number with %g so small quantities (a0_m, electron ranges) stay
+// readable instead of collapsing to 0.000000 as std::to_string would.
+std::string format_number_g(double value) {
+  char buffer[64];
+  std::snprintf(buffer, sizeof(buffer), "%.6g", value);
+  return buffer;
 }
 
 // --- generic sequence / scalar helpers ---
@@ -419,7 +428,29 @@ std::vector<Configuration> combine_configurations(const std::vector<double>& ene
   return configurations;
 }
 
-// --- core evaluation ---
+std::string describe_configuration(const Configuration& config) {
+  return "energy_MeV_u=" + format_number_g(config.energy_MeV_u) +
+         " MeV/u, particle_no=" + std::to_string(config.particle_no) +
+         ", material_no=" + std::to_string(config.material_no) + ", electron_range_model='" +
+         er_model_name(config.er_model) + "'";
+}
+
+// The Katz site model averages the dose over the outer shell [a0_m, r_max].
+// libamtrack clamps a0_m to r_max when r_max <= a0_m, leaving an empty shell
+// whose average is 0/0 (NaN), so reject such configurations up front instead
+// of surfacing a non-finite dose from AT_D_RDD_Gy.
+void validate_katz_site_a0(const Configuration& config, double a0_m) {
+  const double r_max_m = AT_max_electron_range_m(config.energy_MeV_u, static_cast<int>(config.material_no),
+                                                 static_cast<int>(config.er_model));
+  if (!(r_max_m > a0_m)) {
+    throw std::invalid_argument("energy_MeV_u=" + format_number_g(config.energy_MeV_u) +
+                                " MeV/u is too low for radial_dose_katz_site with a0_m=" + format_number_g(a0_m) +
+                                " m: the maximum electron range is " + format_number_g(r_max_m) + " m (" +
+                                describe_configuration(config) + "), which must exceed a0_m; reduce a0_m below " +
+                                format_number_g(r_max_m) + " m or increase energy_MeV_u");
+  }
+}
+
 
 std::vector<double> evaluate_point_dose(const Configuration& config, const ModelInfo& spec,
                                         const std::array<double, 4>& parameters, long source_no,
@@ -431,12 +462,12 @@ std::vector<double> evaluate_point_dose(const Configuration& config, const Model
                                  source_no, dose.data());
   if (status != 0) {
     throw std::runtime_error("libamtrack AT_D_RDD_Gy failed with status " + std::to_string(status) + " for model '" +
-                             spec.python_name + "'");
+                             spec.python_name + "' (" + describe_configuration(config) + ")");
   }
   for (double value : dose) {
     if (!std::isfinite(value) || value < 0.0) {
       throw std::runtime_error("libamtrack radial dose calculation failed (non-finite or negative dose) for model '" +
-                               std::string(spec.python_name) + "'");
+                               std::string(spec.python_name) + "' (" + describe_configuration(config) + ")");
     }
   }
   return dose;
@@ -516,6 +547,9 @@ nb::object radial_dose_impl(ModelKind kind, const nb::object& radius_m, const nb
     }
     const long source_no = resolve_stopping_power_source(requested_source, config.energy_MeV_u, config.material_no,
                                                          config.particle_no, allow_bethe_fallback);
+    if (kind == kKatzSite) {
+      validate_katz_site_a0(config, a0_m);
+    }
     const std::vector<double> dose = evaluate_point_dose(config, info, parameters, source_no, radii.radii);
     std::copy(dose.begin(), dose.end(), results.begin() + static_cast<long>(idx) * static_cast<long>(n_points));
   }
