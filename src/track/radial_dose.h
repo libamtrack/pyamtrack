@@ -6,6 +6,23 @@
 namespace nb = nanobind;
 
 /**
+ * @brief Radial dose models, matching the libamtrack RDD model codes
+ * (AT_RDD.h).
+ *
+ * Only the six analytical models are exposed; RDD_Test (1) and
+ * RDD_RadicalDiffusion (8) are not. Values accepted by the unified
+ * radial_dose(model=...) dispatcher in track_radial.h.
+ */
+enum class RadialDoseModel : int {
+  KatzPoint = 2,
+  Geiss = 3,
+  KatzSite = 4,
+  CucinottaPoint = 5,
+  KatzExtendedTarget = 6,
+  CucinottaExtendedTarget = 7,
+};
+
+/**
  * @brief Radial dose distribution functions (track structure module).
  *
  * One function per libamtrack RDD model, all wrapping AT_D_RDD_Gy

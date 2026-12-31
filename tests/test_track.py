@@ -45,12 +45,12 @@ MODEL_PARAMETER_KWARGS = {
 }
 
 UNIFIED_COMBOS = [
-    ("katz", "point", "radial_dose_katz_point"),
-    ("katz", "site", "radial_dose_katz_site"),
-    ("katz", "extended", "radial_dose_katz_extended_target"),
-    ("cucinotta", "point", "radial_dose_cucinotta_point"),
-    ("cucinotta", "extended", "radial_dose_cucinotta_extended_target"),
-    ("geiss", "extended", "radial_dose_geiss"),
+    (track.RadialDoseModel.KATZ_POINT, "radial_dose_katz_point"),
+    (track.RadialDoseModel.KATZ_SITE, "radial_dose_katz_site"),
+    (track.RadialDoseModel.KATZ_EXTENDED_TARGET, "radial_dose_katz_extended_target"),
+    (track.RadialDoseModel.CUCINOTTA_POINT, "radial_dose_cucinotta_point"),
+    (track.RadialDoseModel.CUCINOTTA_EXTENDED_TARGET, "radial_dose_cucinotta_extended_target"),
+    (track.RadialDoseModel.GEISS, "radial_dose_geiss"),
 ]
 
 
@@ -58,8 +58,8 @@ def call_model(name, radius=RADII_M, energy=100.0, particle=PROTON, **kwargs):
     return getattr(track, name)(radius, energy, particle, **kwargs)
 
 
-def call_unified(model, target, radius=RADII_M, energy=100.0, particle=PROTON, **kwargs):
-    return track.radial_dose(radius, energy, particle, model=model, target=target, **kwargs)
+def call_unified(model, radius=RADII_M, energy=100.0, particle=PROTON, **kwargs):
+    return track.radial_dose(radius, energy, particle, model=model, **kwargs)
 
 
 def test_track_module_exposes_track_width_and_radial_dose_functions():
@@ -315,10 +315,10 @@ def test_invalid_materials_are_rejected(material):
 # --- radial dose: unified radial_dose(model, target) ---
 
 
-@pytest.mark.parametrize("model,target,name", UNIFIED_COMBOS)
-def test_radial_dose_dispatches_to_the_per_model_functions(model, target, name):
+@pytest.mark.parametrize("model,name", UNIFIED_COMBOS)
+def test_radial_dose_dispatches_to_the_per_model_functions(model, name):
     np.testing.assert_allclose(
-        call_unified(model, target),
+        call_unified(model),
         call_model(name),
     )
 
@@ -330,33 +330,26 @@ def test_radial_dose_defaults_to_katz_point():
     )
 
 
-def test_radial_dose_model_and_target_names_are_case_insensitive():
-    np.testing.assert_array_equal(
-        call_unified("Katz", "POINT"),
-        call_model("radial_dose_katz_point"),
-    )
+def test_radial_dose_model_must_be_a_radial_dose_model():
+    for bad_model in ["katz", 2, None, True]:
+        with pytest.raises(TypeError):
+            track.radial_dose(RADII_M, 100.0, PROTON, model=bad_model)
 
 
-def test_radial_dose_rejects_unknown_model_and_target():
-    with pytest.raises(ValueError, match="Unknown track model family"):
-        call_unified("unknown", "point")
-    with pytest.raises(ValueError, match="Unknown track target"):
-        call_unified("katz", "unknown")
+def test_radial_dose_trailing_arguments_are_keyword_only():
     with pytest.raises(TypeError):
-        track.radial_dose(RADII_M, 100.0, PROTON, model=2)
-
-
-@pytest.mark.parametrize("model,target", [("geiss", "point"), ("geiss", "site"), ("cucinotta", "site")])
-def test_radial_dose_rejects_unimplemented_model_target_combinations(model, target):
-    with pytest.raises(NotImplementedError):
-        call_unified(model, target)
+        track.radial_dose(RADII_M, 100.0, PROTON, 1)  # material is keyword-only now
+    with pytest.raises(TypeError):
+        track.radial_dose(RADII_M, 100.0, PROTON, 1, track.RadialDoseModel.GEISS)
+    with pytest.raises(TypeError):
+        track.radial_dose(RADII_M, 100.0, PROTON, target="point")  # no target argument anymore
 
 
 def test_radial_dose_rejects_parameters_the_selected_model_does_not_use():
     with pytest.raises(ValueError, match="a0_m"):
-        call_unified("katz", "point", a0_m=1e-8)
+        call_unified(track.RadialDoseModel.KATZ_POINT, a0_m=1e-8)
     with pytest.raises(ValueError, match="r_min_m"):
-        call_unified("geiss", "extended", r_min_m=1e-10)
+        call_unified(track.RadialDoseModel.GEISS, r_min_m=1e-10)
 
 
 # --- track_width ---
@@ -425,3 +418,26 @@ def test_stopping_power_source_enum_is_accepted():
         stopping_power_source=pyamtrack.stopping.StoppingPowerSource.BETHE,
     )
     np.testing.assert_array_equal(actual, expected)
+
+
+def test_radial_dose_model_enum_members_and_values():
+    values = {member.name: member.value for member in track.RadialDoseModel}
+    assert values == {
+        "KATZ_POINT": 2,
+        "GEISS": 3,
+        "KATZ_SITE": 4,
+        "CUCINOTTA_POINT": 5,
+        "KATZ_EXTENDED_TARGET": 6,
+        "CUCINOTTA_EXTENDED_TARGET": 7,
+    }
+    # members are exposed only through the enum class, not duplicated at module level
+    assert not hasattr(track, "KATZ_POINT")
+    assert not hasattr(track, "GEISS")
+
+
+@pytest.mark.parametrize("enum_member,function_name", UNIFIED_COMBOS)
+def test_radial_dose_accepts_radial_dose_model_enum(enum_member, function_name):
+    np.testing.assert_array_equal(
+        track.radial_dose(RADII_M, 100.0, PROTON, model=enum_member),
+        call_model(function_name),
+    )

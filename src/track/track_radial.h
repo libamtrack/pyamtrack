@@ -14,11 +14,9 @@ namespace nb = nanobind;
 // declared in radial_dose.h (radial_dose_katz_point, radial_dose_geiss, radial_dose_katz_site,
 // radial_dose_cucinotta_point, radial_dose_katz_extended_target, radial_dose_cucinotta_extended_target). Design, as
 // decided:
-//   - model family: "katz" / "geiss" / "cucinotta" (case-insensitive),
-//     target: "point" / "site" / "extended" (case-insensitive);
-//   - katz: point/site/extended, cucinotta: point/extended,
-//     geiss: extended only — other combinations raise NotImplementedError,
-//     unknown family/target names raise ValueError;
+//   - model is a RadialDoseModel enum value (default KATZ_POINT) that
+//     fully determines the libamtrack RDD model; string/int models are
+//     rejected with TypeError and there is no separate target argument;
 //   - model-specific parameters are explicit keyword arguments (r_min_m,
 //     a0_m, d_min_Gy as applicable per model; None means the libamtrack
 //     default, and parameters the selected model does not use must be
@@ -59,20 +57,17 @@ nb::object track_width(const nb::object& energy_MeV, const nb::object& material,
  * @brief Radial dose distribution D(r) in Gy for a single ion.
  *
  * Unified dispatcher over the per-model functions in radial_dose.h:
- * (model="katz", target="point"/"site"/"extended"),
- * (model="cucinotta", target="point"/"extended") and
- * (model="geiss", target="extended") select the corresponding libamtrack
- * RDD model in AT_D_RDD_Gy (AT_RDD.h).
+ * the RadialDoseModel value passed as model selects the corresponding
+ * libamtrack RDD model in AT_D_RDD_Gy (AT_RDD.h). The enum fully
+ * determines the target, so there is no target argument.
  *
  * @param radius_m Distance from the particle path in meters; the result
  * axis (scalar drops the axis, sequence appends it last).
  * @param energy_MeV_u Kinetic energy per nucleon in MeV/u.
  * @param particle Particle (Ion).
  * @param material Material ID or Material object.
- * @param model Model family: "katz", "geiss" or "cucinotta"
- * (case-insensitive).
- * @param target Target type: "point", "site" or "extended"
- * (case-insensitive).
+ * @param model Radial dose model (RadialDoseModel enum value; strings
+ * and integers are rejected). Default: RadialDoseModel::KatzPoint.
  * @param r_min_m Lower cutoff radius in meters; None selects the
  * selected model's libamtrack default.
  * @param a0_m Core/site radius parameter in meters; None selects the
@@ -88,14 +83,11 @@ nb::object track_width(const nb::object& energy_MeV, const nb::object& material,
  * tabulated source does not cover a configuration.
  * @return Radial dose in Gy, as a float when all inputs are scalar.
  * @throws nb::type_error On unsupported argument types.
- * @throws std::invalid_argument On invalid values or model/target names.
- * @throws nb::python_error (NotImplementedError) On an unimplemented
- * model/target combination.
+ * @throws std::invalid_argument On invalid values.
  */
 nb::object radial_dose(const nb::object& radius_m, const nb::object& energy_MeV_u, const nb::object& particle,
-                       const nb::object& material, const nb::object& model, const nb::object& target,
-                       const nb::object& r_min_m, const nb::object& a0_m, const nb::object& d_min_Gy,
-                       const nb::object& electron_range_model, const nb::object& stopping_power_source,
-                       bool cartesian_product, bool allow_bethe_fallback);
+                       const nb::object& material, const nb::object& model, const nb::object& r_min_m,
+                       const nb::object& a0_m, const nb::object& d_min_Gy, const nb::object& electron_range_model,
+                       const nb::object& stopping_power_source, bool cartesian_product, bool allow_bethe_fallback);
 
 #endif  // TRACK_RADIAL_H

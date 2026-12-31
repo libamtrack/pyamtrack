@@ -14,6 +14,14 @@ namespace nb = nanobind;
 NB_MODULE(track, m) {
   m.doc() = "Functions for calculating track structure and radial dose distributions.";
 
+  nb::enum_<RadialDoseModel>(m, "RadialDoseModel")
+      .value("KATZ_POINT", RadialDoseModel::KatzPoint)
+      .value("GEISS", RadialDoseModel::Geiss)
+      .value("KATZ_SITE", RadialDoseModel::KatzSite)
+      .value("CUCINOTTA_POINT", RadialDoseModel::CucinottaPoint)
+      .value("KATZ_EXTENDED_TARGET", RadialDoseModel::KatzExtendedTarget)
+      .value("CUCINOTTA_EXTENDED_TARGET", RadialDoseModel::CucinottaExtendedTarget);
+
   m.def("track_width", &track_width, nb::arg("energy_MeV"), nb::arg("material") = 1, nb::arg("model") = "tabata",
         nb::arg("cartesian_product") = false,
         R"pbdoc(
@@ -449,14 +457,14 @@ NB_MODULE(track, m) {
   m.def(
       "radial_dose",
       [](const nb::object& radius_m, const nb::object& energy_MeV_u, const nb::object& particle,
-         const nb::object& material, const nb::object& model, const nb::object& target, const nb::object& r_min_m,
-         const nb::object& a0_m, const nb::object& d_min_Gy, const nb::object& electron_range_model,
-         const nb::object& stopping_power_source, bool cartesian_product, bool allow_bethe_fallback) {
-        return radial_dose(radius_m, energy_MeV_u, particle, material, model, target, r_min_m, a0_m, d_min_Gy,
+         const nb::object& material, const nb::object& model, const nb::object& r_min_m, const nb::object& a0_m,
+         const nb::object& d_min_Gy, const nb::object& electron_range_model, const nb::object& stopping_power_source,
+         bool cartesian_product, bool allow_bethe_fallback) {
+        return radial_dose(radius_m, energy_MeV_u, particle, material, model, r_min_m, a0_m, d_min_Gy,
                            electron_range_model, stopping_power_source, cartesian_product, allow_bethe_fallback);
       },
-      nb::arg("radius_m"), nb::arg("energy_MeV_u"), nb::arg("particle"), nb::arg("material") = 1,
-      nb::arg("model") = nb::str("katz"), nb::arg("target") = nb::str("point"), nb::arg("r_min_m") = nb::none(),
+      nb::arg("radius_m"), nb::arg("energy_MeV_u"), nb::arg("particle"), nb::kw_only(), nb::arg("material") = 1,
+      nb::arg("model") = nb::cast(RadialDoseModel::KatzPoint), nb::arg("r_min_m") = nb::none(),
       nb::arg("a0_m") = nb::none(), nb::arg("d_min_Gy") = nb::none(), nb::arg("electron_range_model") = nb::none(),
       nb::arg("stopping_power_source") = nb::str("default"), nb::arg("cartesian_product") = false,
       nb::arg("allow_bethe_fallback") = false,
@@ -477,11 +485,10 @@ NB_MODULE(track, m) {
       "    Particle. Scalar or broadcastable sequence.\n"
       "material : int, Material or array_like\n"
       "    Material ID or Material object. Scalar or broadcastable sequence. Default: 1 (water).\n"
-      "model : str\n"
-      "    Model family: \"katz\", \"geiss\" or \"cucinotta\" (case-insensitive). Default: \"katz\".\n"
-      "target : str\n"
-      "    Target type: \"point\", \"site\" or \"extended\" (case-insensitive). Default: \"point\". Geiss is only\n"
-      "    available for target=\"extended\"; Cucinotta has no site model.\n"
+      "model : RadialDoseModel\n"
+      "    Radial dose model: KATZ_POINT, GEISS, KATZ_SITE, CUCINOTTA_POINT, KATZ_EXTENDED_TARGET or\n"
+      "    CUCINOTTA_EXTENDED_TARGET. The enum value fully determines the model and target; strings and\n"
+      "    integers are rejected. Default: RadialDoseModel.KATZ_POINT.\n"
       "r_min_m : float, optional\n"
       "    Lower cutoff radius in meters. Must be > 0 and finite when given. None (default) selects the\n"
       "    selected model's libamtrack default (1e-10 for Katz, 5e-11 for Cucinotta). Only used by the\n"
@@ -518,14 +525,11 @@ NB_MODULE(track, m) {
       "------\n"
       "TypeError\n"
       "    If particle is not an Ion (or sequence of Ions), if material, electron_range_model, stopping_power_\n"
-      "    source, model or target has an unsupported type, or if radius_m / a model parameter is not numeric.\n"
+      "    source or model has an unsupported type (model must be a RadialDoseModel), or if radius_m / a model\n"
+      "    parameter is not numeric.\n"
       "ValueError\n"
       "    If radius_m is negative or non-finite, energy_MeV_u is not positive and finite, a given model\n"
       "    parameter is invalid, electron_range_model is incompatible with the Katz models, a material ID is\n"
-      "    invalid, the model/target combination string is unknown, a model parameter not used by the\n"
-      "    selected model is given, or the stopping-power source does not cover a configuration (and Bethe\n"
-      "    fallback is not allowed).\n"
-      "NotImplementedError\n"
-      "    If the model/target combination is not implemented (Geiss with target \"point\" or \"site\",\n"
-      "    Cucinotta with target \"site\").");
+      "    invalid, a model parameter not used by the selected model is given, or the stopping-power source\n"
+      "    does not cover a configuration (and Bethe fallback is not allowed).");
 }

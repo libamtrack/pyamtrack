@@ -133,14 +133,18 @@ bound, plus one function per libamtrack radial dose model:
   `radial_dose_geiss(...)` — one function per libamtrack RDD model, each
   taking only its own model parameters (`r_min_m`, `a0_m`, `d_min_Gy` as
   applicable, with the libamtrack defaults as literal default values).
-- `radial_dose(radius_m, energy_MeV_u, particle, material=1,
-  model="katz", target="point", r_min_m=None, a0_m=None, d_min_Gy=None,
+- `radial_dose(radius_m, energy_MeV_u, particle, *, material=1,
+  model=RadialDoseModel.KATZ_POINT, r_min_m=None, a0_m=None, d_min_Gy=None,
   electron_range_model=None, stopping_power_source="default",
   cartesian_product=False, allow_bethe_fallback=False)` — unified
-  dispatcher over the per-model functions (`model` is `"katz"`,
-  `"cucinotta"`, or `"geiss"`; `target` is `"point"`, `"site"`, or
-  `"extended"`; Geiss is available only for `"extended"`; unsupported
-  combinations raise `NotImplementedError`).
+  dispatcher over the per-model functions. `model` must be a
+  `RadialDoseModel` value (strings/integers are rejected) and fully
+  determines the target — there is no `target` argument. All arguments
+  after `particle` are keyword-only.
+- `RadialDoseModel` — enum of the radial dose models accepted by
+  `radial_dose(model=...)`: `KATZ_POINT`, `GEISS`, `KATZ_SITE`,
+  `CUCINOTTA_POINT`, `KATZ_EXTENDED_TARGET`, `CUCINOTTA_EXTENDED_TARGET`
+  (values are the libamtrack RDD model codes 2–7).
 
 `get_ids`, `get_long_names`, `get_names`, `get_acronyms`, and `get_models`
 take no arguments. `Averaging` is an enum, not a function argument, and its

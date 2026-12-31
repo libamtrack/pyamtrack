@@ -38,6 +38,14 @@ struct ModelInfo {
 
 enum ModelKind { kKatzPoint, kGeiss, kKatzSite, kCucinottaPoint, kKatzExtended, kCucinottaExtended };
 
+// The public RadialDoseModel enum must carry the libamtrack RDD codes.
+static_assert(static_cast<int>(RadialDoseModel::KatzPoint) == RDD_KatzPoint);
+static_assert(static_cast<int>(RadialDoseModel::Geiss) == RDD_Geiss);
+static_assert(static_cast<int>(RadialDoseModel::KatzSite) == RDD_KatzSite);
+static_assert(static_cast<int>(RadialDoseModel::CucinottaPoint) == RDD_CucinottaPoint);
+static_assert(static_cast<int>(RadialDoseModel::KatzExtendedTarget) == RDD_KatzExtTarget);
+static_assert(static_cast<int>(RadialDoseModel::CucinottaExtendedTarget) == RDD_CucinottaExtTarget);
+
 ModelInfo get_model_info(ModelKind kind) {
   switch (kind) {
     case kKatzPoint:
@@ -537,50 +545,75 @@ std::string parse_selector(const nb::object& argument, const char* argument_name
   return value;
 }
 
-ModelKind select_model_kind(const nb::object& model, const nb::object& target, const nb::object& r_min_m,
-                            const nb::object& a0_m, const nb::object& d_min_Gy) {
-  const std::string family = parse_selector(model, "model");
-  const std::string target_name = parse_selector(target, "target");
-
-  auto unsupported = [&](const std::string& fam, const std::string& tgt) -> ModelKind {
-    PyErr_SetString(PyExc_NotImplementedError,
-                    ("track model family '" + fam + "' is not implemented for the '" + tgt + "' target").c_str());
-    throw nb::python_error();
-  };
-
-  if (family != "katz" && family != "geiss" && family != "cucinotta") {
-    throw std::invalid_argument("Unknown track model family: '" + nb::cast<std::string>(model) +
-                                "'; expected 'katz', 'geiss', or 'cucinotta'");
+const char* family_of_kind(ModelKind kind) {
+  switch (kind) {
+    case kGeiss:
+      return "geiss";
+    case kCucinottaPoint:
+    case kCucinottaExtended:
+      return "cucinotta";
+    default:
+      return "katz";
   }
-  if (target_name != "point" && target_name != "site" && target_name != "extended") {
-    throw std::invalid_argument("Unknown track target: '" + nb::cast<std::string>(target) +
-                                "'; expected 'point', 'site', or 'extended'");
-  }
+}
 
-  ModelKind kind;
-  if (target_name == "point") {
-    if (family == "katz") {
-      kind = kKatzPoint;
-    } else if (family == "cucinotta") {
-      kind = kCucinottaPoint;
-    } else {
-      return unsupported(family, target_name);  // geiss
-    }
-  } else if (target_name == "site") {
-    if (family == "katz") {
-      kind = kKatzSite;
-    } else {
-      return unsupported(family, target_name);  // geiss, cucinotta
-    }
-  } else {  // extended
-    if (family == "katz") {
-      kind = kKatzExtended;
-    } else if (family == "cucinotta") {
-      kind = kCucinottaExtended;
-    } else {
-      kind = kGeiss;
-    }
+const char* target_of_kind(ModelKind kind) {
+  switch (kind) {
+    case kKatzSite:
+      return "site";
+    case kGeiss:
+    case kKatzExtended:
+    case kCucinottaExtended:
+      return "extended";
+    default:
+      return "point";
   }
+}
+
+ModelKind kind_of_radial_dose_model(RadialDoseModel model) {
+  switch (model) {
+    case RadialDoseModel::KatzPoint:
+      return kKatzPoint;
+    case RadialDoseModel::Geiss:
+      return kGeiss;
+    case RadialDoseModel::KatzSite:
+      return kKatzSite;
+    case RadialDoseModel::CucinottaPoint:
+      return kCucinottaPoint;
+    case RadialDoseModel::KatzExtendedTarget:
+      return kKatzExtended;
+    case RadialDoseModel::CucinottaExtendedTarget:
+      return kCucinottaExtended;
+  }
+  throw std::invalid_argument("Unknown RadialDoseModel value");
+}
+
+const char* radial_dose_model_name(RadialDoseModel model) {
+  switch (model) {
+    case RadialDoseModel::KatzPoint:
+      return "KATZ_POINT";
+    case RadialDoseModel::Geiss:
+      return "GEISS";
+    case RadialDoseModel::KatzSite:
+      return "KATZ_SITE";
+    case RadialDoseModel::CucinottaPoint:
+      return "CUCINOTTA_POINT";
+    case RadialDoseModel::KatzExtendedTarget:
+      return "KATZ_EXTENDED_TARGET";
+    case RadialDoseModel::CucinottaExtendedTarget:
+      return "CUCINOTTA_EXTENDED_TARGET";
+  }
+  return "unknown";
+}
+
+ModelKind select_model_kind(const nb::object& model, const nb::object& r_min_m, const nb::object& a0_m,
+                            const nb::object& d_min_Gy) {
+  if (!nb::isinstance<RadialDoseModel>(model)) {
+    throw nb::type_error("model must be a RadialDoseModel (e.g. RadialDoseModel.KATZ_POINT)");
+  }
+  const ModelKind kind = kind_of_radial_dose_model(nb::cast<RadialDoseModel>(model));
+  const std::string family = family_of_kind(kind);
+  const std::string target_name = target_of_kind(kind);
 
   // Parameters the selected model does not use must be left at None.
   const ModelInfo info = get_model_info(kind);
@@ -669,11 +702,10 @@ nb::object radial_dose_cucinotta_extended_target(const nb::object& radius_m, con
 }
 
 nb::object radial_dose(const nb::object& radius_m, const nb::object& energy_MeV_u, const nb::object& particle,
-                       const nb::object& material, const nb::object& model, const nb::object& target,
-                       const nb::object& r_min_m, const nb::object& a0_m, const nb::object& d_min_Gy,
-                       const nb::object& electron_range_model, const nb::object& stopping_power_source,
-                       bool cartesian_product, bool allow_bethe_fallback) {
-  const ModelKind kind = select_model_kind(model, target, r_min_m, a0_m, d_min_Gy);
+                       const nb::object& material, const nb::object& model, const nb::object& r_min_m,
+                       const nb::object& a0_m, const nb::object& d_min_Gy, const nb::object& electron_range_model,
+                       const nb::object& stopping_power_source, bool cartesian_product, bool allow_bethe_fallback) {
+  const ModelKind kind = select_model_kind(model, r_min_m, a0_m, d_min_Gy);
   // None means the selected model's libamtrack default value.
   const double r_min = parse_model_parameter(r_min_m, "r_min_m", default_r_min_m(kind));
   const double a0 = parse_model_parameter(a0_m, "a0_m", default_a0_m(kind));
