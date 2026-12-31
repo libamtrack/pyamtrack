@@ -358,12 +358,15 @@ lists the currently bound functions or constructors that use the argument.
 
 ### `d_min_Gy`
 
-- **Meaning:** Lower dose cut-off of a radial dose distribution model.
+- **Meaning:** Lower dose floor of a radial dose distribution model: positive
+  doses below it are raised to `d_min_Gy` (it never lowers a dose to 0).
 - **Type:** Number or `None`.
 - **Used by:** all `track` radial dose functions except
   `track.radial_dose_geiss`, and the unified `track.radial_dose`.
 - **Default:** The libamtrack default for the selected function (literal default in the per-model signatures; `None` in the unified `track.radial_dose`).
-- **Units and validation:** Gy; must be non-negative and finite.
+- **Units and validation:** Gy; must be non-negative and finite. A computed
+  dose of exactly 0 (e.g. beyond the track width or below `r_min_m`) stays 0
+  and is not raised to the floor.
 
 ### `stopping_power_source`
 

@@ -274,6 +274,26 @@ def test_radius_below_r_min_returns_zero_dose():
     assert call_model("radial_dose_katz_point", radius=1e-12) == 0.0
 
 
+@pytest.mark.parametrize(
+    "name", [name for name, parameters in MODEL_PARAMETER_KWARGS.items() if "d_min_Gy" in parameters]
+)
+def test_d_min_gy_is_a_dose_floor_not_a_cutoff_to_zero(name):
+    # libamtrack applies GSL_MAX(D, d_min_Gy) to positive doses: a dose below
+    # the floor is raised to d_min_Gy, never reported as 0.
+    unfloored = call_model(name, radius=1e-6, d_min_Gy=0.0)
+    assert 0.0 < unfloored < 1.0
+
+    assert call_model(name, radius=1e-6, d_min_Gy=1.0) == 1.0
+    assert call_model(name, radius=1e-6) == pytest.approx(unfloored)
+
+    # A computed dose of exactly 0 (beyond the track width) is not floored.
+    assert call_model(name, radius=1e-3, d_min_Gy=1.0) == 0.0
+
+
+def test_d_min_gy_floor_applies_through_unified_radial_dose():
+    assert call_unified(track.RadialDoseModel.KATZ_POINT, radius=1e-6, d_min_Gy=1.0) == 1.0
+
+
 @pytest.mark.parametrize("energy", [0.0, -1.0, np.nan, np.inf, 1e6])
 def test_invalid_energies_are_rejected(energy):
     with pytest.raises(ValueError, match="energy_MeV_u"):

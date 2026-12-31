@@ -72,7 +72,8 @@ enum class RadialDoseModel : int {
  * @param particle Particle (Ion).
  * @param material Material ID or Material object.
  * @param r_min_m Lower cutoff radius in meters. Default: 1e-10.
- * @param d_min_Gy Lower dose cutoff in Gy. Default: 1e-10.
+ * @param d_min_Gy Lower dose floor in Gy; positive doses below it are
+ * raised to d_min_Gy (a computed dose of exactly 0 stays 0). Default: 1e-10.
  * @param electron_range_model Electron range model; None selects
  * "waligorski". Katz models only accept "butts_katz", "waligorski" and
  * "edmund".
@@ -129,7 +130,8 @@ nb::object radial_dose_geiss(const nb::object& radius_m, const nb::object& energ
  * @param particle Particle (Ion).
  * @param material Material ID or Material object.
  * @param a0_m Site radius parameter in meters. Default: 5e-8.
- * @param d_min_Gy Lower dose cutoff in Gy. Default: 1e-10.
+ * @param d_min_Gy Lower dose floor in Gy; positive doses below it are
+ * raised to d_min_Gy (a computed dose of exactly 0 stays 0). Default: 1e-10.
  * @param electron_range_model Electron range model; None selects
  * "waligorski". Katz models only accept "butts_katz", "waligorski" and
  * "edmund".
@@ -159,7 +161,8 @@ nb::object radial_dose_katz_site(const nb::object& radius_m, const nb::object& e
  * @param particle Particle (Ion).
  * @param material Material ID or Material object.
  * @param r_min_m Lower cutoff radius in meters. Default: 5e-11.
- * @param d_min_Gy Lower dose cutoff in Gy. Default: 1e-10.
+ * @param d_min_Gy Lower dose floor in Gy; positive doses below it are
+ * raised to d_min_Gy (a computed dose of exactly 0 stays 0). Default: 1e-10.
  * @param electron_range_model Electron range model; None selects "tabata".
  * @param stopping_power_source Stopping-power source ("default", "bethe",
  * "pstar" or "icru").
@@ -188,7 +191,8 @@ nb::object radial_dose_cucinotta_point(const nb::object& radius_m, const nb::obj
  * @param material Material ID or Material object.
  * @param r_min_m Lower cutoff radius in meters. Default: 1e-10.
  * @param a0_m Core radius parameter in meters. Default: 1e-8.
- * @param d_min_Gy Lower dose cutoff in Gy. Default: 1e-10.
+ * @param d_min_Gy Lower dose floor in Gy; positive doses below it are
+ * raised to d_min_Gy (a computed dose of exactly 0 stays 0). Default: 1e-10.
  * @param electron_range_model Electron range model; None selects
  * "waligorski". Katz models only accept "butts_katz", "waligorski" and
  * "edmund".
@@ -220,7 +224,8 @@ nb::object radial_dose_katz_extended_target(const nb::object& radius_m, const nb
  * @param material Material ID or Material object.
  * @param r_min_m Lower cutoff radius in meters. Default: 5e-11.
  * @param a0_m Core radius parameter in meters. Default: 1e-8.
- * @param d_min_Gy Lower dose cutoff in Gy. Default: 1e-10.
+ * @param d_min_Gy Lower dose floor in Gy; positive doses below it are
+ * raised to d_min_Gy (a computed dose of exactly 0 stays 0). Default: 1e-10.
  * @param electron_range_model Electron range model; None selects "tabata".
  * @param stopping_power_source Stopping-power source ("default", "bethe",
  * "pstar" or "icru").
@@ -270,7 +275,9 @@ nb::object radial_dose_cucinotta_extended_target(const nb::object& radius_m, con
  * selected model's libamtrack default.
  * @param a0_m Core/site radius parameter in meters; None selects the
  * selected model's libamtrack default.
- * @param d_min_Gy Lower dose cutoff in Gy; None selects 1e-10.
+ * @param d_min_Gy Lower dose floor in Gy; positive doses below it are
+ * raised to d_min_Gy (a computed dose of exactly 0 stays 0); None selects
+ * 1e-10.
  * @param electron_range_model Electron range model; None selects the
  * selected model's default.
  * @param stopping_power_source Stopping-power source ("default", "bethe",
