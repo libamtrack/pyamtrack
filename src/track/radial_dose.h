@@ -22,7 +22,7 @@ namespace nb = nanobind;
  * (model family, target); see select_model() there once implemented.
  *
  * Outline stage: all functions below are templates that raise
- * NotImplementedError. The shared implementation (parameter parsing,
+ * NotImplementedError. The shared implementation (parameter handling,
  * radius/configuration broadcasting, stopping-power source resolution,
  * AT_D_RDD_Gy evaluation) is to be built once in radial_dose.cpp behind
  * these thin per-model wrappers.
@@ -33,36 +33,38 @@ namespace nb = nanobind;
  *   - energy_MeV_u, particle, material and electron_range_model define
  *     evaluated configurations and follow elementwise / Cartesian-product
  *     broadcasting.
- *   - rdd_parameters is a dict of model-specific parameters (see the
- *     per-function parameter lists) or None for libamtrack defaults.
+ *   - The model-specific parameters (r_min_m, a0_m, d_min_Gy, as applicable
+ *     per function) are explicit keyword arguments; None selects the
+ *     libamtrack default for the selected model.
  *   - electron_range_model=None selects the family default ("waligorski"
  *     for Katz, "tabata" for Cucinotta, "geiss" for Geiss); the Katz models
  *     accept only "butts_katz", "waligorski" and "edmund".
- *   - source selects the stopping-power source ("default", "bethe",
- *     "pstar", "icru", or ID 0-3), resolved per configuration against
- *     allow_bethe_fallback.
+ *   - stopping_power_source selects the stopping-power data source
+ *     ("default", "bethe", "pstar", "icru", or ID 0-3), resolved per
+ *     configuration against allow_bethe_fallback.
  */
 
 /// Katz point target RDD (RDD_KatzPoint). Parameters: r_min_m, d_min_Gy.
 /// Template only — raises NotImplementedError until implemented.
 nb::object radial_dose_katz_point(const nb::object& radius_m, const nb::object& energy_MeV_u,
-                                  const nb::object& particle, const nb::object& material,
-                                  const nb::object& rdd_parameters, const nb::object& electron_range_model,
-                                  const nb::object& source, bool cartesian_product, bool allow_bethe_fallback);
+                                  const nb::object& particle, const nb::object& material, const nb::object& r_min_m,
+                                  const nb::object& d_min_Gy, const nb::object& electron_range_model,
+                                  const nb::object& stopping_power_source, bool cartesian_product,
+                                  bool allow_bethe_fallback);
 
 /// Geiss RDD (RDD_Geiss). Parameters: a0_m.
 /// Template only — raises NotImplementedError until implemented.
 nb::object radial_dose_geiss(const nb::object& radius_m, const nb::object& energy_MeV_u, const nb::object& particle,
-                             const nb::object& material, const nb::object& rdd_parameters,
-                             const nb::object& electron_range_model, const nb::object& source, bool cartesian_product,
+                             const nb::object& material, const nb::object& a0_m, const nb::object& electron_range_model,
+                             const nb::object& stopping_power_source, bool cartesian_product,
                              bool allow_bethe_fallback);
 
 /// Katz site RDD (RDD_KatzSite, after Edmund et al. 2007).
 /// Parameters: a0_m, d_min_Gy.
 /// Template only — raises NotImplementedError until implemented.
 nb::object radial_dose_katz_site(const nb::object& radius_m, const nb::object& energy_MeV_u, const nb::object& particle,
-                                 const nb::object& material, const nb::object& rdd_parameters,
-                                 const nb::object& electron_range_model, const nb::object& source,
+                                 const nb::object& material, const nb::object& a0_m, const nb::object& d_min_Gy,
+                                 const nb::object& electron_range_model, const nb::object& stopping_power_source,
                                  bool cartesian_product, bool allow_bethe_fallback);
 
 /// Cucinotta point target RDD (RDD_CucinottaPoint).
@@ -70,16 +72,18 @@ nb::object radial_dose_katz_site(const nb::object& radius_m, const nb::object& e
 /// Template only — raises NotImplementedError until implemented.
 nb::object radial_dose_cucinotta_point(const nb::object& radius_m, const nb::object& energy_MeV_u,
                                        const nb::object& particle, const nb::object& material,
-                                       const nb::object& rdd_parameters, const nb::object& electron_range_model,
-                                       const nb::object& source, bool cartesian_product, bool allow_bethe_fallback);
+                                       const nb::object& r_min_m, const nb::object& d_min_Gy,
+                                       const nb::object& electron_range_model, const nb::object& stopping_power_source,
+                                       bool cartesian_product, bool allow_bethe_fallback);
 
 /// Katz extended target RDD (RDD_KatzExtTarget).
 /// Parameters: r_min_m, a0_m, d_min_Gy.
 /// Template only — raises NotImplementedError until implemented.
 nb::object radial_dose_katz_extended_target(const nb::object& radius_m, const nb::object& energy_MeV_u,
                                             const nb::object& particle, const nb::object& material,
-                                            const nb::object& rdd_parameters, const nb::object& electron_range_model,
-                                            const nb::object& source, bool cartesian_product,
+                                            const nb::object& r_min_m, const nb::object& a0_m,
+                                            const nb::object& d_min_Gy, const nb::object& electron_range_model,
+                                            const nb::object& stopping_power_source, bool cartesian_product,
                                             bool allow_bethe_fallback);
 
 /// Cucinotta extended target RDD (RDD_CucinottaExtTarget).
@@ -87,8 +91,9 @@ nb::object radial_dose_katz_extended_target(const nb::object& radius_m, const nb
 /// Template only — raises NotImplementedError until implemented.
 nb::object radial_dose_cucinotta_extended_target(const nb::object& radius_m, const nb::object& energy_MeV_u,
                                                  const nb::object& particle, const nb::object& material,
-                                                 const nb::object& rdd_parameters,
-                                                 const nb::object& electron_range_model, const nb::object& source,
-                                                 bool cartesian_product, bool allow_bethe_fallback);
+                                                 const nb::object& r_min_m, const nb::object& a0_m,
+                                                 const nb::object& d_min_Gy, const nb::object& electron_range_model,
+                                                 const nb::object& stopping_power_source, bool cartesian_product,
+                                                 bool allow_bethe_fallback);
 
 #endif  // TRACK_RADIAL_DOSE_H

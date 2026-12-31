@@ -142,6 +142,7 @@ nb::object track_width(const nb::object& energy_MeV, const nb::object& material,
 }
 
 nb::object radial_dose(const nb::object&, const nb::object&, const nb::object&, const nb::object&, const nb::object&,
-                       const nb::object&, const nb::object&, const nb::object&, const nb::object&, bool, bool) {
+                       const nb::object&, const nb::object&, const nb::object&, const nb::object&, const nb::object&,
+                       const nb::object&, bool, bool) {
   throw_not_implemented("radial_dose");
 }

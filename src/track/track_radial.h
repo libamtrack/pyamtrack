@@ -19,15 +19,18 @@ namespace nb = nanobind;
 //   - katz: point/site/extended, cucinotta: point/extended,
 //     geiss: extended only — other combinations raise NotImplementedError,
 //     unknown family/target names raise ValueError;
-//   - model-specific parameters (r_min_m, a0_m, d_min_Gy) are passed as the
-//     rdd_parameters dict, with libamtrack defaults for omitted keys;
+//   - model-specific parameters are explicit keyword arguments (r_min_m,
+//     a0_m, d_min_Gy as applicable per model; None means the libamtrack
+//     default, and parameters the selected model does not use must be
+//     left at None);
 //   - the Katz models accept only the electron range models "butts_katz",
 //     "waligorski" and "edmund" (electron_range_model=None selects the
 //     family default);
 //   - energy/particle/material/electron_range_model configurations follow
 //     elementwise or Cartesian-product broadcasting, with radius_m as the
-//     trailing result axis; source selects the stopping-power data source
-//     per configuration (with allow_bethe_fallback).
+//     trailing result axis; stopping_power_source selects the
+//     stopping-power data source per configuration (with
+//     allow_bethe_fallback).
 //
 // Outline stage: radial_dose and the per-model functions are templates
 // currently raising NotImplementedError (see track_radial.cpp and
@@ -61,7 +64,8 @@ nb::object track_width(const nb::object& energy_MeV, const nb::object& material,
  */
 nb::object radial_dose(const nb::object& radius_m, const nb::object& energy_MeV_u, const nb::object& particle,
                        const nb::object& material, const nb::object& model, const nb::object& target,
-                       const nb::object& rdd_parameters, const nb::object& electron_range_model,
-                       const nb::object& source, bool cartesian_product, bool allow_bethe_fallback);
+                       const nb::object& r_min_m, const nb::object& a0_m, const nb::object& d_min_Gy,
+                       const nb::object& electron_range_model, const nb::object& stopping_power_source,
+                       bool cartesian_product, bool allow_bethe_fallback);
 
 #endif  // TRACK_RADIAL_H

@@ -125,15 +125,18 @@ bound, plus one function per libamtrack radial dose model:
   cartesian_product=False)` — maximum delta-electron range in meters;
   the same quantity as `stopping.electron_range`.
 - `radial_dose_katz_point(radius_m, energy_MeV_u, particle, material=1,
-  rdd_parameters=None, electron_range_model=None, source="default",
-  cartesian_product=False, allow_bethe_fallback=False)`,
+  r_min_m=None, d_min_Gy=None, electron_range_model=None,
+  stopping_power_source="default", cartesian_product=False,
+  allow_bethe_fallback=False)`,
   `radial_dose_katz_site(...)`, `radial_dose_katz_extended_target(...)`,
   `radial_dose_cucinotta_point(...)`, `radial_dose_cucinotta_extended_target(...)`, and
-  `radial_dose_geiss(...)` (same signature) — one function per libamtrack RDD model.
+  `radial_dose_geiss(...)` — one function per libamtrack RDD model, each
+  taking only its own model parameters (`r_min_m`, `a0_m`, `d_min_Gy` as
+  applicable; `None` selects the libamtrack default).
   Template only; not implemented yet.
 - `radial_dose(radius_m, energy_MeV_u, particle, material=1,
-  model="katz", target="point", rdd_parameters=None,
-  electron_range_model=None, source="default",
+  model="katz", target="point", r_min_m=None, a0_m=None, d_min_Gy=None,
+  electron_range_model=None, stopping_power_source="default",
   cartesian_product=False, allow_bethe_fallback=False)` — unified
   dispatcher over the per-model functions (`model` is `"katz"`,
   `"cucinotta"`, or `"geiss"`; `target` is `"point"`, `"site"`, or
@@ -320,35 +323,56 @@ lists the currently bound functions or constructors that use the argument.
 ### `radius_m`
 
 - **Meaning:** Radial distance from the ion path.
-- **Type:** Scalar number, Python list, or 0-D/1-D NumPy array for point
-  dose; `[inner_m, outer_m]` or a sequence of such pairs when
-  `shell_averaged=True`.
-- **Used by:** the `track` radial dose and target functions.
+- **Type:** Scalar number, Python list, or 0-D/1-D NumPy array.
+- **Used by:** the `track` radial dose functions.
 - **Units and validation:** Metres; every value must be finite and
   non-negative. A sequence forms the last axis of the result. Radii below the
   model's lower cut-off give zero dose.
 
-### `shell_averaged`
+### `r_min_m`
 
-- **Meaning:** Whether to return the area-weighted mean dose over each
-  cylindrical radial shell instead of the dose at individual radii.
-- **Type:** Boolean.
-- **Used by:** `track.point_target`, `track.site_target`, and
-  `track.extended_target`.
-- **Default:** `False`.
-- **Rules:** When `True`, `radius_m` must contain inner/outer radius pairs,
-  with every outer radius strictly greater than its corresponding inner
-  radius.
+- **Meaning:** Lower integration limit (minimum radius) of a radial dose
+  distribution model.
+- **Type:** Number or `None`.
+- **Used by:** `track.radial_dose_katz_point`,
+  `track.radial_dose_cucinotta_point`,
+  `track.radial_dose_katz_extended_target`,
+  `track.radial_dose_cucinotta_extended_target`, and the unified
+  `track.radial_dose`.
+- **Default:** `None` (libamtrack default for the selected model).
+- **Units and validation:** Metres; must be positive and finite.
 
-### `rdd_parameters`
+### `a0_m`
 
-- **Meaning:** Model-specific radial dose distribution parameters.
-- **Type:** `dict` mapping parameter names to numbers, or `None`.
-- **Used by:** the `track` radial dose functions.
-- **Default:** `None` (libamtrack defaults for the model).
-- **Rules:** Only the keys listed for the function are accepted; omitted
-  keys keep their default. `r_min_m` and `a0_m` must be positive and
-  `d_min_Gy` must be non-negative.
+- **Meaning:** Core diameter / target size of a radial dose distribution
+  model.
+- **Type:** Number or `None`.
+- **Used by:** `track.radial_dose_geiss`, `track.radial_dose_katz_site`,
+  `track.radial_dose_katz_extended_target`,
+  `track.radial_dose_cucinotta_extended_target`, and the unified
+  `track.radial_dose`.
+- **Default:** `None` (libamtrack default for the selected model).
+- **Units and validation:** Metres; must be positive and finite.
+
+### `d_min_Gy`
+
+- **Meaning:** Lower dose cut-off of a radial dose distribution model.
+- **Type:** Number or `None`.
+- **Used by:** all `track` radial dose functions except
+  `track.radial_dose_geiss`, and the unified `track.radial_dose`.
+- **Default:** `None` (libamtrack default for the selected model).
+- **Units and validation:** Gy; must be non-negative and finite.
+
+### `stopping_power_source`
+
+- **Meaning:** Stopping-power data source for a calculation.
+- **Type:** Case-insensitive `"default"`, `"bethe"`, `"pstar"`, or
+  `"icru"` string, an integer ID (0–3), or a
+  `stopping.StoppingPowerSource` value.
+- **Used by:** the `track` radial dose functions and
+  `converters.dose_from_fluence` / `converters.fluence_from_dose`.
+- **Default:** `"default"` (resolved per configuration; see
+  `allow_bethe_fallback`).
 
 ### `pdg_code`
 

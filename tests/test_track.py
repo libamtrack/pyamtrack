@@ -45,19 +45,30 @@ def test_per_model_radial_dose_templates_are_not_implemented_yet(name):
         getattr(track, name)(1e-8, 100.0, pyamtrack.particles.proton)
 
 
+MODEL_PARAMETER_KWARGS = {
+    "radial_dose_katz_point": ("r_min_m", "d_min_Gy"),
+    "radial_dose_geiss": ("a0_m",),
+    "radial_dose_katz_site": ("a0_m", "d_min_Gy"),
+    "radial_dose_cucinotta_point": ("r_min_m", "d_min_Gy"),
+    "radial_dose_katz_extended_target": ("r_min_m", "a0_m", "d_min_Gy"),
+    "radial_dose_cucinotta_extended_target": ("r_min_m", "a0_m", "d_min_Gy"),
+}
+
+
 @pytest.mark.parametrize("name", RADIAL_DOSE_FUNCTIONS)
 def test_per_model_radial_dose_templates_accept_the_outline_keyword_signature(name):
     # Pins the binding argument names/defaults: a keyword call (rather than
     # TypeError) must reach the NotImplementedError stub.
+    model_parameters = {parameter: None for parameter in MODEL_PARAMETER_KWARGS[name]}
     with pytest.raises(NotImplementedError):
         getattr(track, name)(
             radius_m=1e-8,
             energy_MeV_u=100.0,
             particle=pyamtrack.particles.proton,
             material=1,
-            rdd_parameters=None,
+            **model_parameters,
             electron_range_model=None,
-            source="default",
+            stopping_power_source="default",
             cartesian_product=False,
             allow_bethe_fallback=False,
         )

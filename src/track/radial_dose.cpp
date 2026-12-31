@@ -17,7 +17,8 @@ namespace {
 }  // namespace
 
 nb::object radial_dose_katz_point(const nb::object&, const nb::object&, const nb::object&, const nb::object&,
-                                  const nb::object&, const nb::object&, const nb::object&, bool, bool) {
+                                  const nb::object&, const nb::object&, const nb::object&, const nb::object&, bool,
+                                  bool) {
   throw_not_implemented("radial_dose_katz_point");
 }
 
@@ -27,22 +28,25 @@ nb::object radial_dose_geiss(const nb::object&, const nb::object&, const nb::obj
 }
 
 nb::object radial_dose_katz_site(const nb::object&, const nb::object&, const nb::object&, const nb::object&,
-                                 const nb::object&, const nb::object&, const nb::object&, bool, bool) {
+                                 const nb::object&, const nb::object&, const nb::object&, const nb::object&, bool,
+                                 bool) {
   throw_not_implemented("radial_dose_katz_site");
 }
 
 nb::object radial_dose_cucinotta_point(const nb::object&, const nb::object&, const nb::object&, const nb::object&,
-                                       const nb::object&, const nb::object&, const nb::object&, bool, bool) {
+                                       const nb::object&, const nb::object&, const nb::object&, const nb::object&, bool,
+                                       bool) {
   throw_not_implemented("radial_dose_cucinotta_point");
 }
 
 nb::object radial_dose_katz_extended_target(const nb::object&, const nb::object&, const nb::object&, const nb::object&,
-                                            const nb::object&, const nb::object&, const nb::object&, bool, bool) {
+                                            const nb::object&, const nb::object&, const nb::object&, const nb::object&,
+                                            const nb::object&, bool, bool) {
   throw_not_implemented("radial_dose_katz_extended_target");
 }
 
 nb::object radial_dose_cucinotta_extended_target(const nb::object&, const nb::object&, const nb::object&,
                                                  const nb::object&, const nb::object&, const nb::object&,
-                                                 const nb::object&, bool, bool) {
+                                                 const nb::object&, const nb::object&, const nb::object&, bool, bool) {
   throw_not_implemented("radial_dose_cucinotta_extended_target");
 }

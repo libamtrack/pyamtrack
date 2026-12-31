@@ -59,8 +59,8 @@ NB_MODULE(track, m) {
   // Per-model radial dose functions (outline stage: all raise
   // NotImplementedError until the shared implementation lands).
   m.def("radial_dose_katz_point", &radial_dose_katz_point, nb::arg("radius_m"), nb::arg("energy_MeV_u"),
-        nb::arg("particle"), nb::arg("material") = 1, nb::arg("rdd_parameters") = nb::none(),
-        nb::arg("electron_range_model") = nb::none(), nb::arg("source") = "default",
+        nb::arg("particle"), nb::arg("material") = 1, nb::arg("r_min_m") = nb::none(), nb::arg("d_min_Gy") = nb::none(),
+        nb::arg("electron_range_model") = nb::none(), nb::arg("stopping_power_source") = "default",
         nb::arg("cartesian_product") = false, nb::arg("allow_bethe_fallback") = false,
         R"pbdoc(
           Calculate the radial dose distribution D(r) in Gy for a single ion
@@ -77,13 +77,16 @@ NB_MODULE(track, m) {
               The ion. Elementary particles are not supported.
           material : int, Material, list[int | Material], or numpy int array, optional
               Either a material ID or a Material object. Defaults to 1 (liquid water).
-          rdd_parameters : dict or None, optional
-              Model parameters by name: ``r_min_m`` (default 1e-10) and
-              ``d_min_Gy`` (default 1e-10). Omitted keys keep their defaults.
+          r_min_m : float or None, optional
+              Lower integration limit in meters. ``None`` (default) uses
+              the libamtrack default of 1e-10.
+          d_min_Gy : float or None, optional
+              Lower dose cut-off in Gy. ``None`` (default) uses the
+              libamtrack default of 1e-10.
           electron_range_model : str, int, ElectronRangeModel, sequence thereof, or None, optional
               Delta-electron range model. ``None`` selects "waligorski".
               Only "butts_katz", "waligorski" and "edmund" are accepted.
-          source : str or int, optional
+          stopping_power_source : str or int, optional
               Stopping-power data source: "default", "bethe", "pstar" or
               "icru" (case-insensitive), or IDs 0-3. Default: "default".
           cartesian_product : bool, optional
@@ -91,7 +94,7 @@ NB_MODULE(track, m) {
               arguments. Default: False (elementwise with scalar broadcasting).
           allow_bethe_fallback : bool, optional
               If True, fall back to the Bethe formula when the requested
-              source has no data for a configuration. Default: False.
+              stopping-power source has no data for a configuration. Default: False.
 
           Returns
           -------
@@ -104,14 +107,16 @@ NB_MODULE(track, m) {
       )pbdoc");
 
   m.def("radial_dose_geiss", &radial_dose_geiss, nb::arg("radius_m"), nb::arg("energy_MeV_u"), nb::arg("particle"),
-        nb::arg("material") = 1, nb::arg("rdd_parameters") = nb::none(), nb::arg("electron_range_model") = nb::none(),
-        nb::arg("source") = "default", nb::arg("cartesian_product") = false, nb::arg("allow_bethe_fallback") = false,
+        nb::arg("material") = 1, nb::arg("a0_m") = nb::none(), nb::arg("electron_range_model") = nb::none(),
+        nb::arg("stopping_power_source") = "default", nb::arg("cartesian_product") = false,
+        nb::arg("allow_bethe_fallback") = false,
         R"pbdoc(
           Calculate the radial dose distribution D(r) in Gy for a single ion
           with Geiss' model (libamtrack RDD_Geiss).
 
           Parameters are as for radial_dose_katz_point(), except:
-          rdd_parameters accepts only ``a0_m`` (default 5e-8), and
+          ``a0_m`` is the only model parameter (``None`` uses the
+          libamtrack default of 5e-8), and
           electron_range_model=None selects "geiss" (all electron range
           models are accepted).
 
@@ -126,8 +131,8 @@ NB_MODULE(track, m) {
       )pbdoc");
 
   m.def("radial_dose_katz_site", &radial_dose_katz_site, nb::arg("radius_m"), nb::arg("energy_MeV_u"),
-        nb::arg("particle"), nb::arg("material") = 1, nb::arg("rdd_parameters") = nb::none(),
-        nb::arg("electron_range_model") = nb::none(), nb::arg("source") = "default",
+        nb::arg("particle"), nb::arg("material") = 1, nb::arg("a0_m") = nb::none(), nb::arg("d_min_Gy") = nb::none(),
+        nb::arg("electron_range_model") = nb::none(), nb::arg("stopping_power_source") = "default",
         nb::arg("cartesian_product") = false, nb::arg("allow_bethe_fallback") = false,
         R"pbdoc(
           Calculate the radial dose distribution D(r) in Gy for a single ion
@@ -135,8 +140,9 @@ NB_MODULE(track, m) {
           Edmund et al. 2007).
 
           Parameters are as for radial_dose_katz_point(), except:
-          rdd_parameters accepts ``a0_m`` (default 5e-8) and ``d_min_Gy``
-          (default 1e-10) instead of ``r_min_m``, the dose is finite at
+          ``a0_m`` (``None`` uses the libamtrack default of 5e-8) and
+          ``d_min_Gy`` (``None`` uses 1e-10) are its model parameters
+          (there is no ``r_min_m``); the dose is finite at
           r = 0, and electron_range_model=None selects "waligorski" (only
           "butts_katz", "waligorski" and "edmund" are accepted).
 
@@ -151,16 +157,16 @@ NB_MODULE(track, m) {
       )pbdoc");
 
   m.def("radial_dose_cucinotta_point", &radial_dose_cucinotta_point, nb::arg("radius_m"), nb::arg("energy_MeV_u"),
-        nb::arg("particle"), nb::arg("material") = 1, nb::arg("rdd_parameters") = nb::none(),
-        nb::arg("electron_range_model") = nb::none(), nb::arg("source") = "default",
+        nb::arg("particle"), nb::arg("material") = 1, nb::arg("r_min_m") = nb::none(), nb::arg("d_min_Gy") = nb::none(),
+        nb::arg("electron_range_model") = nb::none(), nb::arg("stopping_power_source") = "default",
         nb::arg("cartesian_product") = false, nb::arg("allow_bethe_fallback") = false,
         R"pbdoc(
           Calculate the radial dose distribution D(r) in Gy for a single ion
           with Cucinotta's point target model (libamtrack RDD_CucinottaPoint).
 
           Parameters are as for radial_dose_katz_point(), except:
-          rdd_parameters accepts ``r_min_m`` (default 5e-11) and
-          ``d_min_Gy`` (default 1e-10), electron_range_model=None selects
+          ``r_min_m`` defaults (``None``) to the libamtrack default of
+          5e-11 and ``d_min_Gy`` to 1e-10, electron_range_model=None selects
           "tabata", and all electron range models are accepted.
 
           Returns
@@ -174,16 +180,18 @@ NB_MODULE(track, m) {
       )pbdoc");
 
   m.def("radial_dose_katz_extended_target", &radial_dose_katz_extended_target, nb::arg("radius_m"),
-        nb::arg("energy_MeV_u"), nb::arg("particle"), nb::arg("material") = 1, nb::arg("rdd_parameters") = nb::none(),
-        nb::arg("electron_range_model") = nb::none(), nb::arg("source") = "default",
-        nb::arg("cartesian_product") = false, nb::arg("allow_bethe_fallback") = false,
+        nb::arg("energy_MeV_u"), nb::arg("particle"), nb::arg("material") = 1, nb::arg("r_min_m") = nb::none(),
+        nb::arg("a0_m") = nb::none(), nb::arg("d_min_Gy") = nb::none(), nb::arg("electron_range_model") = nb::none(),
+        nb::arg("stopping_power_source") = "default", nb::arg("cartesian_product") = false,
+        nb::arg("allow_bethe_fallback") = false,
         R"pbdoc(
           Calculate the radial dose distribution D(r) in Gy for a single ion
           with Katz' extended target model (libamtrack RDD_KatzExtTarget).
 
           Parameters are as for radial_dose_katz_point(), except:
-          rdd_parameters accepts ``r_min_m`` (default 1e-10), ``a0_m``
-          (default 1e-8) and ``d_min_Gy`` (default 1e-10), and
+          ``r_min_m`` (``None`` uses the libamtrack default of 1e-10),
+          ``a0_m`` (``None`` uses 1e-8) and ``d_min_Gy`` (``None`` uses
+          1e-10) are its model parameters, and
           electron_range_model=None selects "waligorski" (only
           "butts_katz", "waligorski" and "edmund" are accepted).
 
@@ -198,17 +206,19 @@ NB_MODULE(track, m) {
       )pbdoc");
 
   m.def("radial_dose_cucinotta_extended_target", &radial_dose_cucinotta_extended_target, nb::arg("radius_m"),
-        nb::arg("energy_MeV_u"), nb::arg("particle"), nb::arg("material") = 1, nb::arg("rdd_parameters") = nb::none(),
-        nb::arg("electron_range_model") = nb::none(), nb::arg("source") = "default",
-        nb::arg("cartesian_product") = false, nb::arg("allow_bethe_fallback") = false,
+        nb::arg("energy_MeV_u"), nb::arg("particle"), nb::arg("material") = 1, nb::arg("r_min_m") = nb::none(),
+        nb::arg("a0_m") = nb::none(), nb::arg("d_min_Gy") = nb::none(), nb::arg("electron_range_model") = nb::none(),
+        nb::arg("stopping_power_source") = "default", nb::arg("cartesian_product") = false,
+        nb::arg("allow_bethe_fallback") = false,
         R"pbdoc(
           Calculate the radial dose distribution D(r) in Gy for a single ion
           with Cucinotta's extended target model
           (libamtrack RDD_CucinottaExtTarget).
 
           Parameters are as for radial_dose_katz_point(), except:
-          rdd_parameters accepts ``r_min_m`` (default 5e-11), ``a0_m``
-          (default 1e-8) and ``d_min_Gy`` (default 1e-10),
+          ``r_min_m`` (``None`` uses the libamtrack default of 5e-11),
+          ``a0_m`` (``None`` uses 1e-8) and ``d_min_Gy`` (``None`` uses
+          1e-10) are its model parameters,
           electron_range_model=None selects "tabata", and all electron
           range models are accepted.
 
@@ -224,8 +234,9 @@ NB_MODULE(track, m) {
 
   m.def("radial_dose", &radial_dose, nb::arg("radius_m"), nb::arg("energy_MeV_u"), nb::arg("particle"),
         nb::arg("material") = 1, nb::arg("model") = "katz", nb::arg("target") = "point",
-        nb::arg("rdd_parameters") = nb::none(), nb::arg("electron_range_model") = nb::none(),
-        nb::arg("source") = "default", nb::arg("cartesian_product") = false, nb::arg("allow_bethe_fallback") = false,
+        nb::arg("r_min_m") = nb::none(), nb::arg("a0_m") = nb::none(), nb::arg("d_min_Gy") = nb::none(),
+        nb::arg("electron_range_model") = nb::none(), nb::arg("stopping_power_source") = "default",
+        nb::arg("cartesian_product") = false, nb::arg("allow_bethe_fallback") = false,
         R"pbdoc(
           Calculate the radial dose distribution D(r) in Gy for a single ion.
 
@@ -242,10 +253,11 @@ NB_MODULE(track, m) {
 
           Other combinations raise NotImplementedError; unknown model or
           target names raise ValueError. All other parameters (radius_m,
-          energy_MeV_u, particle, material, rdd_parameters,
-          electron_range_model, source, cartesian_product,
+          energy_MeV_u, particle, material, r_min_m, a0_m, d_min_Gy,
+          electron_range_model, stopping_power_source, cartesian_product,
           allow_bethe_fallback) are as documented for the per-model
-          functions.
+          functions. Model parameters that the selected model does not
+          use must be left at ``None``.
 
           .. note::
              Skeleton template — raises NotImplementedError until implemented.
