@@ -152,7 +152,10 @@ inline nb::object parse_model_argument(const nb::object& argument, const std::st
  * in a material before losing all their energy, using various theoretical
  * or empirical models.
  *
- * @param energy_MeV The electron kinetic energy in MeV. Can be a single value, NumPy array, or Python list.
+ * @param energy_MeV Total kinetic energy in MeV. It is converted to MeV/u
+ *                   internally (using the particle) for the electron-range
+ *                   models. Can be a single value, NumPy array, or Python list.
+ * @param particle   Ion object (or sequence of Ions).
  * @param material Either a material ID (int) or a Material object. Boolean values are not accepted.
  *                 Defaults to 1 (Liquid water).
  * @param model The electron range model to use. Can be specified as a string name, model ID,
@@ -161,10 +164,12 @@ inline nb::object parse_model_argument(const nb::object& argument, const std::st
  * the preceding parameters
  * @return nb::object The calculated electron range(s) in meters. Returns a float when all inputs are
  *                   scalar, or a NumPy array when any input is a list or array.
- * @throws nb::type_error If material or model has an unsupported type, or if either is a bool.
+ * @throws nb::type_error If particle is not an Ion, or if material or model has an unsupported type,
+ *                        or if either is a bool.
  * @throws std::invalid_argument If the energy is negative/non-finite, or the model/material ID is invalid.
  */
-nb::object electron_range(const nb::object& energy_MeV, const nb::object& material = nb::int_(1),
-                          const nb::object& model = nb::str("tabata"), bool cartesian_product = false);
+nb::object electron_range(const nb::object& energy_MeV, const nb::object& particle,
+                          const nb::object& material = nb::int_(1), const nb::object& model = nb::str("tabata"),
+                          bool cartesian_product = false);
 
 #endif  // ELECTRON_RANGE_H

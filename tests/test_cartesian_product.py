@@ -3,7 +3,10 @@ from typing import Tuple, Union
 import numpy as np
 import pytest
 
+import pyamtrack.particles
 from pyamtrack.stopping import electron_range
+
+PROTON = pyamtrack.particles.proton
 
 Shape = Union[int, tuple[int, ...]]
 
@@ -65,7 +68,7 @@ def compare_coords(output: np.ndarray, inputs: tuple, coords: list[tuple[int, ..
 
     assert np.allclose(
         output[flattened_coords].item(),
-        electron_range(float(args[0]), int(args[1]), int(args[2])),
+        electron_range(float(args[0]), particle=PROTON, material=int(args[1]), model=int(args[2])),
     )
 
 
@@ -94,7 +97,10 @@ def test_cartesian_product(size1, size2, size3) -> None:
     )
 
     output = electron_range(
-        *args,
+        args[0],
+        particle=PROTON,
+        material=args[1],
+        model=args[2],
         cartesian_product=True,
     )
 
@@ -126,7 +132,10 @@ def test_with_list_input(size1, size2, size3, arg_to_list):
     args[arg_to_list] = args[arg_to_list].tolist()
 
     output = electron_range(
-        *args,
+        args[0],
+        particle=PROTON,
+        material=args[1],
+        model=args[2],
         cartesian_product=True,
     )
 
@@ -164,7 +173,10 @@ def test_with_scalar_input(size1, size2, size3):
                 args[i] = float(args[i][0].item())
 
     output = electron_range(
-        *args,
+        args[0],
+        particle=PROTON,
+        material=args[1],
+        model=args[2],
         cartesian_product=True,
     )
 

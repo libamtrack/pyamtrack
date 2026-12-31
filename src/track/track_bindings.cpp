@@ -22,20 +22,28 @@ NB_MODULE(track, m) {
       .value("KATZ_EXTENDED_TARGET", RadialDoseModel::KatzExtendedTarget)
       .value("CUCINOTTA_EXTENDED_TARGET", RadialDoseModel::CucinottaExtendedTarget);
 
-  m.def("track_width", &track_width, nb::arg("energy_MeV"), nb::arg("material") = 1, nb::arg("model") = "tabata",
-        nb::arg("cartesian_product") = false,
+  m.def("track_width", &track_width, nb::arg("energy_MeV"), nb::arg("particle"), nb::arg("material") = 1,
+        nb::arg("model") = "tabata", nb::arg("cartesian_product") = false,
         R"pbdoc(
           Calculate the maximum delta-electron range (track width) in meters.
 
-          This is the same quantity as pyamtrack.stopping.electron_range,
-          exposed here per the Track Structure Models section of the
-          libamtrack porting-status documentation.
+          Wraps AT_max_electron_range_m from libamtrack. This is the same
+          quantity as pyamtrack.stopping.electron_range, exposed here per
+          the Track Structure Models section of the libamtrack
+          porting-status documentation.
 
           Parameters
           ----------
           energy_MeV : float or array_like
-              Kinetic energy per nucleon in MeV/u. Can be a single value, a
-              Python list, or a NumPy array. Must be non-negative and finite.
+              Total kinetic energy in MeV. Can be a single value, a Python
+              list, or a NumPy array. Must be non-negative and finite. The
+              corresponding energy in MeV/u (obtained by dividing by the
+              particle's atomic weight) is used internally for the
+              electron-range models.
+          particle : Ion, list[Ion], or NumPy object array of Ion
+              A pyamtrack.particles.ions.Ion object or a sequence of ions.
+              Boolean values and integer particle numbers are not accepted.
+              Elementary particles (neutron, electron) are not supported.
           material : int, Material, list[int | Material] or numpy array with int as dtype, optional
               Either a material ID as integer or a Material object. Boolean values are not accepted.
               Defaults to 1 (liquid water).
@@ -56,7 +64,8 @@ NB_MODULE(track, m) {
           Raises
           ------
           TypeError
-              If material argument is neither an integer, Material, supported list, or integer NumPy array, is a bool,
+              If particle is not an Ion or a sequence of Ions, if material argument is neither an integer, Material,
+              supported list, or integer NumPy array, is a bool,
               or if model argument is neither a string, integer, ElectronRangeModel,
               list, or integer NumPy array.
           ValueError

@@ -187,9 +187,7 @@ def test_elementwise_configurations_require_matching_lengths():
 def test_cartesian_product_combines_configuration_arguments():
     energies = np.array([10.0, 100.0, 200.0])
     particles = [PROTON, CARBON]
-    dose = call_model(
-        "radial_dose_katz_point", energy=energies, particle=particles, cartesian_product=True
-    )
+    dose = call_model("radial_dose_katz_point", energy=energies, particle=particles, cartesian_product=True)
 
     assert dose.shape == (3, 2, RADII_M.size)
     for i, energy in enumerate(energies):
@@ -523,58 +521,83 @@ def test_radial_dose_rejects_parameters_the_selected_model_does_not_use():
 
 def test_track_width_uses_electron_range_models():
     for model in ["tabata", "waligorski", pyamtrack.stopping.ElectronRangeModel.GEISS]:
-        assert track.track_width(100.0, 1, model) == pytest.approx(pyamtrack.stopping.electron_range(100.0, 1, model))
+        assert track.track_width(100.0, PROTON, 1, model) == pytest.approx(
+            pyamtrack.stopping.electron_range(100.0, PROTON, 1, model)
+        )
 
 
 def test_track_width_defaults_to_tabata():
-    assert track.track_width(100.0) == pytest.approx(pyamtrack.stopping.electron_range(100.0, 1, "tabata"))
+    assert track.track_width(100.0, PROTON) == pytest.approx(
+        pyamtrack.stopping.electron_range(100.0, PROTON, 1, "tabata")
+    )
+
+
+def test_track_width_energy_is_total_mev_converted_to_mev_u_via_particle():
+    # The same MeV/u (hence the same track width) is reached with total
+    # energies proportional to the particles' atomic weights.
+    carbon_energy_MeV = 100.0 * CARBON.atomic_weight / PROTON.atomic_weight
+
+    assert track.track_width(carbon_energy_MeV, CARBON) == pytest.approx(track.track_width(100.0, PROTON))
+    # 100 MeV total for carbon is only ~8.3 MeV/u, so its width is far
+    # smaller than for a 100 MeV proton.
+    assert track.track_width(100.0, CARBON) < track.track_width(100.0, PROTON)
 
 
 def test_track_width_rejects_invalid_models():
     with pytest.raises(ValueError):
-        track.track_width(100.0, 1, "unknown")
+        track.track_width(100.0, PROTON, 1, "unknown")
     with pytest.raises((TypeError, ValueError)):
-        track.track_width(100.0, 1, True)
+        track.track_width(100.0, PROTON, 1, True)
     with pytest.raises((TypeError, ValueError)):
-        track.track_width(100.0, 1, 99)
+        track.track_width(100.0, PROTON, 1, 99)
+
+
+@pytest.mark.parametrize("particle", [1001, pyamtrack.particles.from_string("electron"), True])
+def test_track_width_rejects_non_ion_particles(particle):
+    with pytest.raises(TypeError, match="particle"):
+        track.track_width(100.0, particle=particle)
 
 
 def test_track_width_supports_keyword_call_and_material_object():
     np.testing.assert_array_equal(
-        track.track_width(100.0, pyamtrack.materials.water_liquid, "waligorski"),
-        track.track_width(energy_MeV=100.0, material=1, model="waligorski"),
+        track.track_width(100.0, PROTON, pyamtrack.materials.water_liquid, "waligorski"),
+        track.track_width(energy_MeV=100.0, particle=PROTON, material=1, model="waligorski"),
     )
-    assert isinstance(track.track_width(100.0, 1, "waligorski"), float)
+    assert isinstance(track.track_width(100.0, PROTON, 1, "waligorski"), float)
 
 
 def test_track_width_accepts_sequences_and_cartesian_product():
     energies = [10.0, 100.0]
+    particles = [PROTON, CARBON]
     models = ["waligorski", "edmund"]
 
     np.testing.assert_allclose(
-        track.track_width(energies, 1, models),
-        pyamtrack.stopping.electron_range(energies, 1, models),
+        track.track_width(energies, particles, 1, models),
+        pyamtrack.stopping.electron_range(energies, particles, 1, models),
     )
-    assert track.track_width(100.0, 1, np.array([3, 6])).shape == (2,)
+    assert track.track_width(100.0, PROTON, 1, np.array([3, 6])).shape == (2,)
 
-    cartesian = track.track_width(energies, 1, models, cartesian_product=True)
+    cartesian = track.track_width(energies, PROTON, 1, models, cartesian_product=True)
     assert cartesian.shape == (2, 2)
     np.testing.assert_allclose(
         cartesian,
-        pyamtrack.stopping.electron_range(energies, 1, models, cartesian_product=True),
+        pyamtrack.stopping.electron_range(energies, PROTON, 1, models, cartesian_product=True),
     )
+
+    particle_cartesian = track.track_width([100.0, 100.0], particles, cartesian_product=True)
+    assert particle_cartesian.shape == (2, 2)
 
 
 @pytest.mark.parametrize("energy", [-1.0, np.nan, np.inf])
 def test_track_width_rejects_invalid_energies(energy):
     with pytest.raises(ValueError, match="energy_MeV"):
-        track.track_width(energy, 1, "waligorski")
+        track.track_width(energy, PROTON, 1, "waligorski")
 
 
 @pytest.mark.parametrize("material", [0, 999, True])
 def test_track_width_rejects_invalid_materials(material):
     with pytest.raises((TypeError, ValueError)):
-        track.track_width(100.0, material, "waligorski")
+        track.track_width(100.0, PROTON, material, "waligorski")
 
 
 @pytest.mark.parametrize("name", STOPPING_POWER_SENSITIVE_FUNCTIONS)

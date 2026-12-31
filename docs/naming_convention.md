@@ -103,7 +103,7 @@ arguments exposed through nanobind.
 
 - `get_models()`
 - `model(name)`
-- `electron_range(energy_MeV, material=1, model="tabata",
+- `electron_range(energy_MeV, particle, material=1, model="tabata",
   cartesian_product=False)`
 - `ElectronRangeModel` — enum of the electron-range models accepted by
   `electron_range`
@@ -121,7 +121,7 @@ arguments exposed through nanobind.
 The two functions from the libamtrack porting-status documentation are
 bound, plus one function per libamtrack radial dose model:
 
-- `track_width(energy_MeV, material=1, model="tabata",
+- `track_width(energy_MeV, particle, material=1, model="tabata",
   cartesian_product=False)` — maximum delta-electron range in meters;
   the same quantity as `stopping.electron_range`.
 - `radial_dose_katz_point(radius_m, energy_MeV_u, particle, material=1,
@@ -210,11 +210,13 @@ lists the currently bound functions or constructors that use the argument.
 
 ### `energy_MeV`
 
-- **Meaning:** Initial kinetic energy.
+- **Meaning:** Total kinetic energy.
 - **Type:** Scalar number, Python list, or NumPy array.
-- **Used by:** `stopping.electron_range`,
+- **Used by:** `stopping.electron_range`, `track.track_width`,
   `proton_models.dose_bortfeld`, and `proton_models.let_wilkens`.
-- **Units and validation:** MeV. The proton models require values in
+- **Units and validation:** MeV (total, not per nucleon). `electron_range`
+  and `track_width` convert it to MeV/u internally using the `particle`
+  argument's atomic weight. The proton models require values in
   `[0.1, 10000.0]` MeV.
 
 ### `electron_range_model`
