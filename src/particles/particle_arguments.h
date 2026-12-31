@@ -74,6 +74,13 @@ inline nb::object parse_particle_argument(const nb::object& argument) {
     return parse_particle_argument(argument.attr("tolist")());
   }
 
+  if (nb::isinstance<nb::ndarray<>>(argument)) {
+    nb::object converted_argument = as_numpy_array_if_ndarray_like(argument);
+    if (converted_argument.ptr() != argument.ptr()) {
+      return parse_particle_argument(converted_argument);
+    }
+  }
+
   throw nb::type_error("particle must be an Ion, list, or NumPy array of Ions");
 }
 

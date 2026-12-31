@@ -73,6 +73,13 @@ nb::object parse_stopping_power_source_argument(const nb::object& source, const 
     return parse_stopping_power_source_argument(source.attr("tolist")(), argument_name);
   }
 
+  if (nb::isinstance<nb::ndarray<>>(source)) {
+    nb::object converted_source = as_numpy_array_if_ndarray_like(source);
+    if (converted_source.ptr() != source.ptr()) {
+      return parse_stopping_power_source_argument(converted_source, argument_name);
+    }
+  }
+
   return nb::cast(parse_stopping_power_source(source, argument_name));
 }
 

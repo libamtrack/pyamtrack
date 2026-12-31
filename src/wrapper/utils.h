@@ -91,9 +91,45 @@ inline nb::object normalize_numpy_scalar(const nb::object& argument) {
   return is_numpy_scalar(argument) ? argument.attr("item")() : argument;
 }
 
+// Converts objects nanobind can read as arrays (nb::ndarray<>) but that are
+// not np.ndarrays to a NumPy array: buffer-protocol objects (array.array,
+// memoryview) via np.asarray, DLPack objects (tensors, objects exposing only
+// __dlpack__) via np.from_dlpack. Returns the argument unchanged when it is
+// not ndarray-like or conversion fails, so callers fall through to the scalar
+// validators / parsers and raise their usual TypeError. Callers must compare
+// ptr() against the original argument before recursing on the result.
+inline nb::object as_numpy_array_if_ndarray_like(const nb::object& argument) {
+  if (is_numpy_array(argument) || !nb::isinstance<nb::ndarray<>>(argument)) {
+    return argument;
+  }
+  nb::object numpy = nb::module_::import_("numpy");
+  if (nb::hasattr(argument, "__dlpack__")) {
+    try {
+      return numpy.attr("from_dlpack")(argument);
+    } catch (const nb::python_error&) {
+      return argument;
+    }
+  }
+  try {
+    return numpy.attr("asarray")(argument);
+  } catch (const nb::python_error&) {
+    return argument;
+  }
+}
+
 template <typename ScalarValidatorFunc>
 inline void validate_vectorized_argument(const nb::object& argument, const ScalarValidatorFunc& validate_scalar,
                                          const std::string& argument_name, bool check_all_values = false) {
+  // Buffer-protocol / DLPack objects (array.array, memoryview, tensors) are
+  // readable as arrays by nanobind but are not np.ndarrays; convert first so
+  // they take the ndarray path below instead of falling through to the
+  // scalar validator. Unconverted objects keep the existing behaviour.
+  nb::object array_argument = as_numpy_array_if_ndarray_like(argument);
+  if (array_argument.ptr() != argument.ptr()) {
+    validate_vectorized_argument(array_argument, validate_scalar, argument_name, check_all_values);
+    return;
+  }
+
   if (nb::isinstance<nb::list>(argument)) {
     auto list_values = nb::cast<nb::list>(argument);
 

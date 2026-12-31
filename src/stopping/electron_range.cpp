@@ -85,6 +85,14 @@ void validate_model_argument(const nb::object& argument, const std::string& argu
     return;
   }
 
+  if (nb::isinstance<nb::ndarray<>>(argument)) {
+    nb::object converted_argument = as_numpy_array_if_ndarray_like(argument);
+    if (converted_argument.ptr() != argument.ptr()) {
+      validate_model_argument(converted_argument, argument_name);
+      return;
+    }
+  }
+
   parse_model_scalar(argument, argument_name);
 }
 
@@ -104,6 +112,13 @@ nb::object parse_model_argument(const nb::object& model, const std::string& argu
     }
     validate_model_argument(model.attr("tolist")(), argument_name);
     return model;
+  }
+
+  if (nb::isinstance<nb::ndarray<>>(model)) {
+    nb::object converted_model = as_numpy_array_if_ndarray_like(model);
+    if (converted_model.ptr() != model.ptr()) {
+      return parse_model_argument(converted_model, argument_name);
+    }
   }
 
   return nb::cast(static_cast<int>(parse_model_scalar(model, argument_name)));

@@ -51,7 +51,10 @@ inline nb::object wrap_multiargument_function(const MultiargumentFunc& func,
   // (tolist() also unwraps 0-D arrays to scalars).
   std::vector<nb::object> normalized_input;
   normalized_input.reserve(input_in.size());
-  for (const auto& argument : input_in) {
+  for (const auto& raw_argument : input_in) {
+    // nanobind converts dtypes (e.g. int to double) for NumPy arrays but not
+    // for plain buffers such as array.array('i').
+    const nb::object argument = as_numpy_array_if_ndarray_like(raw_argument);
     if (is_numpy_array(argument) && !nb::isinstance<nb::ndarray<>>(argument)) {
       normalized_input.push_back(argument.attr("tolist")());
     } else {

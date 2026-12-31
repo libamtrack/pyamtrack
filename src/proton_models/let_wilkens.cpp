@@ -56,6 +56,13 @@ nb::object parse_averaging_argument(const nb::object& averaging) {
     return parse_averaging_argument(averaging.attr("tolist")());
   }
 
+  if (nb::isinstance<nb::ndarray<>>(averaging)) {
+    nb::object converted_averaging = as_numpy_array_if_ndarray_like(averaging);
+    if (converted_averaging.ptr() != averaging.ptr()) {
+      return parse_averaging_argument(converted_averaging);
+    }
+  }
+
   return nb::cast(parse_averaging_scalar(averaging));
 }
 

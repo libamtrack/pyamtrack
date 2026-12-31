@@ -74,7 +74,11 @@ inline std::pair<std::vector<std::vector<nb::object>>, std::vector<size_t>> pars
 
   array_inputs.reserve(input.size());
 
-  for (const auto& argument : input) {
+  for (const auto& raw_argument : input) {
+    // nanobind converts dtypes (e.g. int to double) for NumPy arrays but not
+    // for plain buffers such as array.array('i').
+    const nb::object argument = as_numpy_array_if_ndarray_like(raw_argument);
+
     // 1. Check for list
     if (nb::isinstance<nb::list>(argument)) {
       auto list = nb::cast<nb::list>(argument);

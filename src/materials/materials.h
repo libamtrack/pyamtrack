@@ -198,6 +198,13 @@ inline nb::object parse_material_argument(const nb::object& argument) {
     return nb::module_::import_("numpy").attr("ascontiguousarray")(argument);
   }
 
+  if (nb::isinstance<nb::ndarray<>>(argument)) {
+    nb::object converted_argument = as_numpy_array_if_ndarray_like(argument);
+    if (converted_argument.ptr() != argument.ptr()) {
+      return parse_material_argument(converted_argument);
+    }
+  }
+
   throw nb::type_error("material must be an integer, Material, list, or NumPy array");
 }
 
