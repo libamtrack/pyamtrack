@@ -190,7 +190,7 @@ nb::object evaluate_stopping_power(const nb::object& energy_MeV, const nb::objec
                                    const nb::object& material, const nb::object& source, bool cartesian_product,
                                    bool allow_bethe_fallback, bool full_output,
                                    StoppingPowerFunction stopping_power_function) {
-  validate_vectorized_argument(energy_MeV, validate_numeric_scalar, "energy_MeV", true);
+  validate_numeric_argument(energy_MeV, "energy_MeV");
   validate_vectorized_argument(particle, validate_particle_scalar, "particle", true);
   validate_vectorized_argument(material, validate_material_scalar, "material", true);
   validate_vectorized_argument(source, validate_stopping_power_source_scalar, "source", true);

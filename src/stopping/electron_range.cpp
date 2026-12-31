@@ -126,7 +126,7 @@ nb::object parse_model_argument(const nb::object& model, const std::string& argu
 
 nb::object electron_range(const nb::object& energy_MeV, const nb::object& material, const nb::object& model,
                           const bool cartesian_product) {
-  validate_vectorized_argument(energy_MeV, validate_numeric_scalar, "energy_MeV", true);
+  validate_numeric_argument(energy_MeV, "energy_MeV");
   validate_vectorized_argument(material, validate_material_scalar, "material", true);
   validate_model_argument(model, "model");
 

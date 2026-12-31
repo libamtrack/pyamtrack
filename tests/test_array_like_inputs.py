@@ -155,3 +155,42 @@ def test_elementwise_integer_id_arrays_match_list_input(dtype):
         allow_bethe_fallback=True,
     )
     np.testing.assert_array_equal(result, expected)
+
+
+@pytest.mark.parametrize("cartesian_product", [False, True])
+@pytest.mark.parametrize(
+    "energy",
+    [
+        np.array([True, False]),
+        np.array([1.0 + 0.0j, 2.0 + 0.0j]),
+        np.array(["1.0", "2.0"]),
+        np.array([1, 2], dtype="timedelta64[s]"),
+        np.array([1.0, "a"], dtype=object),
+        np.array([1.0, True], dtype=object),
+        [1.0, True],
+        [1.0, "a"],
+    ],
+    ids=["bool", "complex", "str", "timedelta", "object-str", "object-bool", "list-bool", "list-str"],
+)
+def test_non_numeric_energies_are_rejected(energy, cartesian_product):
+    with pytest.raises(TypeError, match="energy_MeV: Expected numeric value, got: "):
+        beta_from_energy(energy, pyamtrack.particles.proton, cartesian_product=cartesian_product)
+
+
+@pytest.mark.parametrize("cartesian_product", [False, True])
+@pytest.mark.parametrize("dtype", [np.uint8, np.int32, np.int64, np.uint64, np.float16, np.float32, np.float64, object])
+def test_numeric_dtypes_match_list_input(dtype, cartesian_product):
+    energies = [1, 50, 200]
+
+    result = beta_from_energy(
+        np.array(energies, dtype=dtype), pyamtrack.particles.proton, cartesian_product=cartesian_product
+    )
+
+    expected = beta_from_energy(energies, pyamtrack.particles.proton, cartesian_product=cartesian_product)
+    np.testing.assert_array_equal(result, expected)
+
+
+@pytest.mark.parametrize("cartesian_product", [False, True])
+def test_float_array_values_are_still_range_checked(cartesian_product):
+    with pytest.raises(ValueError, match="energy_MeV must be greater than or equal to 0"):
+        beta_from_energy(np.array([1.0, -1.0]), pyamtrack.particles.proton, cartesian_product=cartesian_product)

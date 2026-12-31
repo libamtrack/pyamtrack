@@ -13,10 +13,10 @@ extern "C" {
 
 nb::object dose_from_fluence(nb::object energy_MeV, nb::object particle, nb::object fluence_cm2, nb::object material,
                              nb::object stopping_power_source, bool cartesian_product) {
-  validate_vectorized_argument(energy_MeV, validate_numeric_scalar, "energy_MeV", true);
+  validate_numeric_argument(energy_MeV, "energy_MeV");
   validate_vectorized_argument(material, validate_material_scalar, "material", true);
   validate_vectorized_argument(particle, validate_particle_scalar, "particle", true);
-  validate_vectorized_argument(fluence_cm2, validate_numeric_scalar, "fluence_cm2", true);
+  validate_numeric_argument(fluence_cm2, "fluence_cm2");
   validate_vectorized_argument(stopping_power_source, validate_stopping_power_source_scalar,
                                "stopping_power_source", true);
 

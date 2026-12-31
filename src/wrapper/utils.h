@@ -98,7 +98,10 @@ inline nb::object normalize_numpy_scalar(const nb::object& argument) {
 // stored as double. Throws std::invalid_argument (ValueError) for integers
 // beyond the double range and nb::cast_error for non-numeric values.
 inline std::variant<double, int> to_numeric_variant(const nb::object& value) {
-  if (PyFloat_Check(value.ptr()) || is_numpy_floating_scalar(value)) {
+  // Test for Python ints first: the NumPy check imports numpy on every call,
+  // and this function runs for each element.
+  const bool is_python_int = PyLong_Check(value.ptr());
+  if (PyFloat_Check(value.ptr()) || (!is_python_int && is_numpy_floating_scalar(value))) {
     return nb::cast<double>(value);
   }
 
@@ -159,6 +162,12 @@ inline nb::object as_numpy_array_if_ndarray_like(const nb::object& argument) {
 template <typename ScalarValidatorFunc>
 inline void validate_vectorized_argument(const nb::object& argument, const ScalarValidatorFunc& validate_scalar,
                                          const std::string& argument_name, bool check_all_values = false) {
+  // Plain Python numbers are never array-like; skip the costly array checks.
+  if (PyFloat_Check(argument.ptr()) || PyLong_Check(argument.ptr())) {
+    validate_scalar(argument, argument_name);
+    return;
+  }
+
   // Buffer-protocol / DLPack objects (array.array, memoryview, tensors) are
   // readable as arrays by nanobind but are not np.ndarrays; convert first so
   // they take the ndarray path below instead of falling through to the
@@ -233,6 +242,21 @@ inline void validate_numeric_scalar(const nb::object& argument, const std::strin
   }
 
   throw nb::type_error((argument_name + ": Expected numeric value, got: " + python_type_name(argument)).c_str());
+}
+
+// Validates a numeric argument (scalar, list or array). Arrays with an integer
+// or floating dtype are accepted without inspecting their elements, since the
+// dtype already guarantees numeric values; other dtypes (bool, complex, object,
+// string, ...) are checked element by element. Only the type is validated, so
+// arguments whose values matter (material, particle, source IDs) must use
+// validate_vectorized_argument with their own scalar validator.
+inline void validate_numeric_argument(const nb::object& argument, const std::string& argument_name) {
+  nb::object array = as_numpy_array_if_ndarray_like(argument);
+  if (is_numpy_array(array)) {
+    const auto kind = nb::cast<std::string>(array.attr("dtype").attr("kind"));
+    if (kind == "i" || kind == "u" || kind == "f") return;
+  }
+  validate_vectorized_argument(array, validate_numeric_scalar, argument_name, true);
 }
 
 #endif

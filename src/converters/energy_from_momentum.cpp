@@ -13,7 +13,7 @@ extern "C" {
 }
 
 nb::object energy_from_momentum(nb::object momentum, const nb::object particle, const bool cartesian_product) {
-  validate_vectorized_argument(momentum, validate_numeric_scalar, "momentum", true);
+  validate_numeric_argument(momentum, "momentum");
   validate_vectorized_argument(particle, validate_particle_scalar, "particle", true);
 
   std::vector<nb::object> arguments_vector;
