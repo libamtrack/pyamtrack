@@ -118,19 +118,28 @@ arguments exposed through nanobind.
 
 ### `pyamtrack.track`
 
-Only the two functions from the libamtrack porting-status documentation
-are bound:
+The two functions from the libamtrack porting-status documentation are
+bound, plus one function per libamtrack radial dose model:
 
 - `track_width(energy_MeV, material=1, model="tabata",
   cartesian_product=False)` — maximum delta-electron range in meters;
   the same quantity as `stopping.electron_range`.
+- `radial_dose_katz_point(radius_m, energy_MeV_u, particle, material=1,
+  rdd_parameters=None, electron_range_model=None, source="default",
+  cartesian_product=False, allow_bethe_fallback=False)`,
+  `radial_dose_katz_site(...)`, `radial_dose_katz_extended_target(...)`,
+  `radial_dose_cucinotta_point(...)`, `radial_dose_cucinotta_extended_target(...)`, and
+  `radial_dose_geiss(...)` (same signature) — one function per libamtrack RDD model.
+  Template only; not implemented yet.
 - `radial_dose(radius_m, energy_MeV_u, particle, material=1,
   model="katz", target="point", rdd_parameters=None,
   electron_range_model=None, source="default",
-  cartesian_product=False, allow_bethe_fallback=False)` — template
-  signature, to be finalized during the design; not implemented yet
-  (raises `NotImplementedError`; see the TODOs in
-  `src/track/track_radial.h`).
+  cartesian_product=False, allow_bethe_fallback=False)` — unified
+  dispatcher over the per-model functions (`model` is `"katz"`,
+  `"cucinotta"`, or `"geiss"`; `target` is `"point"`, `"site"`, or
+  `"extended"`; Geiss is available only for `"extended"`). Template only;
+  not implemented yet (raises `NotImplementedError`; see
+  `src/track/track_radial.h` and `src/track/radial_dose.h`).
 
 `get_ids`, `get_long_names`, `get_names`, `get_acronyms`, and `get_models`
 take no arguments. `Averaging` is an enum, not a function argument, and its
@@ -210,8 +219,8 @@ lists the currently bound functions or constructors that use the argument.
 - **Type:** A model name from `stopping.get_models()`, a model ID, or a
   `stopping.ElectronRangeModel` value. Python `bool` values are rejected.
 - **Used by:** the `track` radial dose functions.
-- **Rules:** The Katz RDDs (`katz_point`, `katz_site`,
-  `katz_extended_target`) accept only `"butts_katz"`, `"waligorski"`, and
+- **Rules:** The Katz RDDs (`radial_dose_katz_point`, `radial_dose_katz_site`,
+  `radial_dose_katz_extended_target`) accept only `"butts_katz"`, `"waligorski"`, and
   `"edmund"`; other combinations raise `ValueError` instead of returning
   zero dose. The default is function-specific.
 

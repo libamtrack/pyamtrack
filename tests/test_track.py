@@ -1,8 +1,11 @@
 """Tests for the track structure module.
 
 `track_width` is implemented (it computes the maximum delta-electron range,
-exactly like `stopping.electron_range`); `radial_dose` is still a skeleton
-template raising NotImplementedError.
+exactly like `stopping.electron_range`). The radial dose functions — one per
+libamtrack model (radial_dose_katz_point, radial_dose_geiss, radial_dose_katz_site, radial_dose_cucinotta_point,
+radial_dose_katz_extended_target, radial_dose_cucinotta_extended_target) plus the unified
+`radial_dose(model, target)` dispatcher — are outline-stage skeletons that
+raise NotImplementedError.
 """
 
 import numpy as np
@@ -14,14 +17,50 @@ import pyamtrack.stopping
 import pyamtrack.track as track
 
 
-def test_track_module_exposes_the_two_template_functions():
+RADIAL_DOSE_FUNCTIONS = [
+    "radial_dose_katz_point",
+    "radial_dose_geiss",
+    "radial_dose_katz_site",
+    "radial_dose_cucinotta_point",
+    "radial_dose_katz_extended_target",
+    "radial_dose_cucinotta_extended_target",
+]
+
+
+def test_track_module_exposes_track_width_and_radial_dose_functions():
     assert callable(track.track_width)
     assert callable(track.radial_dose)
+    for name in RADIAL_DOSE_FUNCTIONS:
+        assert callable(getattr(track, name)), name
 
 
 def test_radial_dose_template_is_not_implemented_yet():
     with pytest.raises(NotImplementedError):
         track.radial_dose(1e-8, 100.0, pyamtrack.particles.proton)
+
+
+@pytest.mark.parametrize("name", RADIAL_DOSE_FUNCTIONS)
+def test_per_model_radial_dose_templates_are_not_implemented_yet(name):
+    with pytest.raises(NotImplementedError):
+        getattr(track, name)(1e-8, 100.0, pyamtrack.particles.proton)
+
+
+@pytest.mark.parametrize("name", RADIAL_DOSE_FUNCTIONS)
+def test_per_model_radial_dose_templates_accept_the_outline_keyword_signature(name):
+    # Pins the binding argument names/defaults: a keyword call (rather than
+    # TypeError) must reach the NotImplementedError stub.
+    with pytest.raises(NotImplementedError):
+        getattr(track, name)(
+            radius_m=1e-8,
+            energy_MeV_u=100.0,
+            particle=pyamtrack.particles.proton,
+            material=1,
+            rdd_parameters=None,
+            electron_range_model=None,
+            source="default",
+            cartesian_product=False,
+            allow_bethe_fallback=False,
+        )
 
 
 def test_no_legacy_track_functions_are_exposed():
@@ -32,12 +71,6 @@ def test_no_legacy_track_functions_are_exposed():
         "point_target",
         "site_target",
         "extended_target",
-        "katz_point",
-        "katz_site",
-        "katz_extended_target",
-        "geiss",
-        "cucinotta_point",
-        "cucinotta_extended_target",
         "RadialDoseDistributionModel",
     ]
     for name in legacy_names:

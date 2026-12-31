@@ -9,15 +9,29 @@ namespace nb = nanobind;
 // porting-status documentation ("Track Structure Models").
 //
 // track_width is implemented (it wraps AT_max_electron_range_m directly).
-// radial_dose is still a skeleton template: its declaration below is a
-// template currently raising NotImplementedError (see track_radial.cpp).
 //
-// TODO(design): finalize the radial_dose signature before implementing:
-//   - how the radial dose model family and target are selected
-//     (e.g. model="katz"/"geiss"/"cucinotta", target="point"/"site"/"extended"),
-//   - how model-specific parameters (r_min_m, a0_m, d_min_Gy) are passed,
-//   - which electron range models each family accepts,
-//   - stopping-power source handling and broadcasting rules.
+// radial_dose is the unified dispatcher over the per-model functions
+// declared in radial_dose.h (radial_dose_katz_point, radial_dose_geiss, radial_dose_katz_site,
+// radial_dose_cucinotta_point, radial_dose_katz_extended_target, radial_dose_cucinotta_extended_target). Design, as
+// decided:
+//   - model family: "katz" / "geiss" / "cucinotta" (case-insensitive),
+//     target: "point" / "site" / "extended" (case-insensitive);
+//   - katz: point/site/extended, cucinotta: point/extended,
+//     geiss: extended only — other combinations raise NotImplementedError,
+//     unknown family/target names raise ValueError;
+//   - model-specific parameters (r_min_m, a0_m, d_min_Gy) are passed as the
+//     rdd_parameters dict, with libamtrack defaults for omitted keys;
+//   - the Katz models accept only the electron range models "butts_katz",
+//     "waligorski" and "edmund" (electron_range_model=None selects the
+//     family default);
+//   - energy/particle/material/electron_range_model configurations follow
+//     elementwise or Cartesian-product broadcasting, with radius_m as the
+//     trailing result axis; source selects the stopping-power data source
+//     per configuration (with allow_bethe_fallback).
+//
+// Outline stage: radial_dose and the per-model functions are templates
+// currently raising NotImplementedError (see track_radial.cpp and
+// radial_dose.cpp); the shared implementation is built behind them next.
 
 /**
  * @brief Maximum delta-electron range (track width) in meters.
@@ -36,6 +50,12 @@ nb::object track_width(const nb::object& energy_MeV, const nb::object& material,
 
 /**
  * @brief Radial dose distribution D(r) in Gy for a single ion.
+ *
+ * Unified dispatcher over the per-model functions in radial_dose.h:
+ * (model="katz", target="point"/"site"/"extended"),
+ * (model="cucinotta", target="point"/"extended") and
+ * (model="geiss", target="extended") select the corresponding libamtrack
+ * RDD model in AT_D_RDD_Gy (AT_RDD.h).
  *
  * Template only — not implemented yet.
  */
