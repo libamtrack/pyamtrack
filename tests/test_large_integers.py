@@ -7,6 +7,7 @@ import pyamtrack.particles
 from pyamtrack.converters import dose_from_fluence
 from pyamtrack.proton_models import dose_bortfeld
 from pyamtrack.stopping import electron_range, mass_stopping_power
+from pyamtrack.track import track_width
 
 PROTON = pyamtrack.particles.proton
 LARGE = 3_000_000_000  # above the 32-bit int maximum
@@ -66,23 +67,30 @@ def test_broadcast_integer_beyond_float_range_raises_value_error():
 @pytest.mark.parametrize("value", OVERSIZED_IDS, ids=repr)
 def test_oversized_ids_raise_value_error(value, wrap):
     with pytest.raises(ValueError, match=f"invalid material ID: {int(value)}"):
-        electron_range(1.0, material=wrap(value))
+        electron_range(1.0, PROTON, material=wrap(value))
 
     with pytest.raises(ValueError, match=f"Invalid stopping power source ID: {int(value)}"):
         mass_stopping_power(100.0, PROTON, source=wrap(value))
 
     with pytest.raises(ValueError, match=f"Invalid electron range model ID: {int(value)}"):
-        electron_range(1.0, model=wrap(value))
+        electron_range(1.0, PROTON, model=wrap(value))
+
+
+@pytest.mark.parametrize("wrap", [lambda v: v, lambda v: [v]], ids=["scalar", "list"])
+@pytest.mark.parametrize("value", OVERSIZED_IDS, ids=repr)
+def test_track_width_oversized_model_ids_raise_value_error(value, wrap):
+    with pytest.raises(ValueError, match=f"Invalid electron range model ID: {int(value)}"):
+        track_width(1.0, PROTON, model=wrap(value))
 
 
 def test_oversized_ids_in_uint64_array_raise_value_error():
     values = np.array([2**64 - 1], dtype=np.uint64)
 
     with pytest.raises(ValueError, match="invalid material ID"):
-        electron_range(1.0, material=values)
+        electron_range(1.0, PROTON, material=values)
 
     with pytest.raises(ValueError, match="Invalid stopping power source ID"):
         mass_stopping_power(100.0, PROTON, source=values)
 
     with pytest.raises(ValueError, match="Invalid electron range model ID"):
-        electron_range(1.0, model=values)
+        electron_range(1.0, PROTON, model=values)

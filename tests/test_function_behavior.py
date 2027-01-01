@@ -5,14 +5,13 @@ import pyamtrack.particles
 from pyamtrack.converters import beta_from_energy, energy_from_beta
 from pyamtrack.stopping import electron_range
 
-
 PROTON = pyamtrack.particles.proton
 
 
 test_cases = [
     (beta_from_energy, {"particle": PROTON}, 0, 1000),
     (energy_from_beta, {"particle": PROTON}, 0, 0.999),
-    (electron_range, {}, 0, 1000),
+    (electron_range, {"particle": PROTON}, 0, 1000),
 ]
 
 

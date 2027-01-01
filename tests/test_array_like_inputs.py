@@ -62,10 +62,10 @@ def test_beta_from_energy_accepts_array_like_energies(energies, cartesian_produc
 )
 def test_electron_range_accepts_array_like_material(material, cartesian_product):
     expected = electron_range(
-        100.0, material=[1, 2], cartesian_product=cartesian_product
+        100.0, pyamtrack.particles.proton, material=[1, 2], cartesian_product=cartesian_product
     )
     result = electron_range(
-        100.0, material=material, cartesian_product=cartesian_product
+        100.0, pyamtrack.particles.proton, material=material, cartesian_product=cartesian_product
     )
 
     np.testing.assert_allclose(result, expected)
@@ -73,7 +73,7 @@ def test_electron_range_accepts_array_like_material(material, cartesian_product)
 
 def test_electron_range_rejects_invalid_array_like_material_id():
     with pytest.raises(ValueError, match="material: invalid material ID: 999"):
-        electron_range(100.0, material=array.array("l", [1, 999]))
+        electron_range(100.0, pyamtrack.particles.proton, material=array.array("l", [1, 999]))
 
 
 def test_beta_from_energy_rejects_broken_dlpack():
@@ -84,10 +84,11 @@ def test_beta_from_energy_rejects_broken_dlpack():
 @pytest.mark.parametrize("cartesian_product", [False, True])
 def test_electron_range_accepts_array_like_model(cartesian_product):
     expected = electron_range(
-        100.0, model=[7, 7], cartesian_product=cartesian_product
+        100.0, pyamtrack.particles.proton, model=[7, 7], cartesian_product=cartesian_product
     )
     result = electron_range(
         100.0,
+        pyamtrack.particles.proton,
         model=array.array("i", [7, 7]),
         cartesian_product=cartesian_product,
     )
@@ -127,9 +128,11 @@ def test_beta_from_energy_still_rejects_string_energy():
 def test_elementwise_energy_array_dtypes_match_list_input(dtype, step):
     energies = np.arange(10, 210, 5, dtype=dtype)[::step]
 
-    result = pyamtrack.stopping.electron_range(energies, 1)
+    result = pyamtrack.stopping.electron_range(energies, pyamtrack.particles.proton, material=1)
 
-    expected = pyamtrack.stopping.electron_range([float(energy) for energy in energies], 1)
+    expected = pyamtrack.stopping.electron_range(
+        [float(energy) for energy in energies], pyamtrack.particles.proton, material=1
+    )
     np.testing.assert_array_equal(result, expected)
 
 

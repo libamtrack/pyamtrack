@@ -36,10 +36,12 @@ NB_MODULE(stopping, m) {
   m.def("get_models", &get_models, "Returns list of available electron range models");
   m.def("model", &get_model_id, nb::arg("name"), "Returns model ID for given model name");
 
-  m.def("electron_range", &electron_range, nb::arg("energy_MeV"), nb::arg("material") = 1, nb::arg("model") = "tabata",
-        nb::arg("cartesian_product") = false,
+  m.def("electron_range", &electron_range, nb::arg("energy_MeV"), nb::arg("particle"), nb::arg("material") = 1,
+        nb::arg("model") = "tabata", nb::arg("cartesian_product") = false,
         R"pbdoc(
         Calculate electron range in meters using various models.
+
+        Wraps AT_max_electron_range_m from libamtrack.
 
         This function calculates the maximum electron range in a material using different theoretical
         or empirical models. The range represents the maximum distance that electrons can travel
@@ -48,7 +50,13 @@ NB_MODULE(stopping, m) {
         Parameters
         ----------
         energy_MeV : float or array_like
-            The electron energy in MeV. Can be a single value, a NumPy array, or a Python list.
+            Total kinetic energy in MeV. Can be a single value, a NumPy array, or a Python list.
+            Must be non-negative and finite. The corresponding energy in MeV/u (obtained by
+            dividing by the particle's atomic weight) is used internally for the electron-range models.
+        particle : Ion, list[Ion], or NumPy object array of Ion
+            A pyamtrack.particles.ions.Ion object or a sequence of ions.
+            Boolean values and integer particle numbers are not accepted.
+            Elementary particles (neutron, electron) are not supported.
         material : int, Material, list[int | Material] or numpy array with int as dtype, optional
             Either a material ID as integer or a Material object. Boolean values are not accepted.
             Defaults to 1 (Liquid water).
@@ -76,7 +84,8 @@ NB_MODULE(stopping, m) {
         Raises
         ------
         TypeError
-            If material argument is neither an integer, Material, supported list, or integer NumPy array, is a bool,
+            If particle is not an Ion or a sequence of Ions, if material argument is neither an integer, Material,
+            supported list, or integer NumPy array, is a bool,
             or if model argument is neither a string, integer, ElectronRangeModel,
             list, or integer NumPy array.
         ValueError

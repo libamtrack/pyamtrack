@@ -30,6 +30,10 @@ def call_beta_from_energy(**kwargs):
     return beta_from_energy(**{"particle": PROTON, **kwargs})
 
 
+def call_electron_range(**kwargs):
+    return electron_range(**{"particle": PROTON, **kwargs})
+
+
 # Values are 2x3 so that a transpose differs from a plain reshape.
 ENERGIES = np.array([[100.5, 50.25, 20.0], [10.0, 70.0, 150.0]])
 IDS = np.array([[2, 1, 1], [1, 2, 1]])
@@ -44,7 +48,7 @@ CASES = [
     (call_fluence_from_dose, "stopping_power_source", IDS),
     (call_fluence_from_dose, "energy_MeV", ENERGIES),
     (call_beta_from_energy, "energy_MeV", ENERGIES),
-    (electron_range, "energy_MeV", ENERGIES),
+    (call_electron_range, "energy_MeV", ENERGIES),
 ]
 
 
