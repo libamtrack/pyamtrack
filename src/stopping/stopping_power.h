@@ -74,12 +74,12 @@ inline long parse_stopping_power_source(const nb::object& source, const std::str
     throw nb::type_error((argument_name + " must be an integer, string, or StoppingPowerSource (not bool)").c_str());
   }
 
-  if (nb::isinstance<long>(source) || is_numpy_integer_scalar(source)) {
-    const long source_id = nb::cast<long>(source);
-    if (source_id < 0 || source_id > 3) {
-      throw std::invalid_argument(argument_name + ": Invalid stopping power source ID: " + std::to_string(source_id));
+  if (nb::isinstance<nb::int_>(source) || is_numpy_integer_scalar(source)) {
+    const auto source_id = try_cast_id(source);
+    if (!source_id || *source_id < 0 || *source_id > 3) {
+      throw std::invalid_argument(argument_name + ": Invalid stopping power source ID: " + nb::str(source).c_str());
     }
-    return source_id;
+    return *source_id;
   } else if (nb::isinstance<StoppingPowerSource>(source)) {
     return static_cast<long>(nb::cast<StoppingPowerSource>(source));
   } else if (nb::isinstance<std::string>(source)) {
@@ -132,7 +132,16 @@ inline nb::object parse_stopping_power_source_argument(const nb::object& source,
     if (check_int_dtype(source)) {
       return source;
     }
-    return parse_stopping_power_source_argument(source.attr("tolist")(), argument_name);
+    return parse_array_elements(source, [&argument_name](const nb::object& value) {
+      return parse_stopping_power_source(value, argument_name);
+    });
+  }
+
+  if (nb::isinstance<nb::ndarray<>>(source)) {
+    const nb::object converted_source = as_numpy_array_if_ndarray_like(source);
+    if (converted_source.ptr() != source.ptr()) {
+      return parse_stopping_power_source_argument(converted_source, argument_name);
+    }
   }
 
   return nb::cast(parse_stopping_power_source(source, argument_name));

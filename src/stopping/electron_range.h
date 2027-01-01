@@ -92,13 +92,13 @@ inline ElectronRangeModel parse_model_scalar(const nb::object& model, const std:
   }
 
   if (nb::isinstance<nb::int_>(model) || is_numpy_integer_scalar(model)) {
-    const int model_id = nb::cast<int>(model);
+    const auto model_id = try_cast_id(model);
     for (const auto& [name, registered_model] : ELECTRON_RANGE_MODELS) {
-      if (static_cast<int>(registered_model) == model_id) {
+      if (model_id && static_cast<long>(registered_model) == *model_id) {
         return registered_model;
       }
     }
-    throw std::invalid_argument(argument_name + ": Invalid electron range model ID: " + std::to_string(model_id));
+    throw std::invalid_argument(argument_name + ": Invalid electron range model ID: " + nb::str(model).c_str());
   }
 
   throw nb::type_error((argument_name + " must be an ElectronRangeModel, string, or integer").c_str());
@@ -108,7 +108,9 @@ inline void validate_model_argument(const nb::object& argument, const std::strin
   if (nb::isinstance<nb::list>(argument)) {
     const nb::list values = nb::cast<nb::list>(argument);
     for (size_t i = 0; i < values.size(); ++i) {
-      validate_model_argument(values[i], argument_name);
+      const nb::object item = values[i];
+      reject_nested_sequence(item, argument_name);
+      validate_model_argument(item, argument_name);
     }
     return;
   }
@@ -117,8 +119,16 @@ inline void validate_model_argument(const nb::object& argument, const std::strin
     if (!check_int_dtype(argument)) {
       throw nb::type_error((argument_name + " NumPy arrays must have an integer dtype").c_str());
     }
-    validate_model_argument(argument.attr("tolist")(), argument_name);
+    validate_model_argument(argument.attr("ravel")().attr("tolist")(), argument_name);
     return;
+  }
+
+  if (nb::isinstance<nb::ndarray<>>(argument)) {
+    const nb::object converted_argument = as_numpy_array_if_ndarray_like(argument);
+    if (converted_argument.ptr() != argument.ptr()) {
+      validate_model_argument(converted_argument, argument_name);
+      return;
+    }
   }
 
   parse_model_scalar(argument, argument_name);
@@ -138,8 +148,15 @@ inline nb::object parse_model_argument(const nb::object& argument, const std::st
     if (!check_int_dtype(argument)) {
       throw nb::type_error((argument_name + " NumPy arrays must have an integer dtype").c_str());
     }
-    validate_model_argument(argument.attr("tolist")(), argument_name);
+    validate_model_argument(argument.attr("ravel")().attr("tolist")(), argument_name);
     return argument;
+  }
+
+  if (nb::isinstance<nb::ndarray<>>(argument)) {
+    const nb::object converted_argument = as_numpy_array_if_ndarray_like(argument);
+    if (converted_argument.ptr() != argument.ptr()) {
+      return parse_model_argument(converted_argument, argument_name);
+    }
   }
 
   return nb::cast(static_cast<int>(parse_model_scalar(argument, argument_name)));

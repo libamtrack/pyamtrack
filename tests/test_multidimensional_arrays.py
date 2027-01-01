@@ -5,6 +5,7 @@ import pyamtrack
 from pyamtrack.converters import beta_from_energy, dose_from_fluence
 from pyamtrack.proton_models import Averaging, let_wilkens
 from pyamtrack.stopping import StoppingPowerSource, electron_range, stopping_power
+from pyamtrack.track import track_width
 
 PROTON = pyamtrack.particles.proton
 CARBON = pyamtrack.particles.from_string("12C")
@@ -46,10 +47,10 @@ def test_2d_materials_match_ids():
     ids = np.array([[1, 2, 3], [3, 2, 1]])
     materials = object_array([pyamtrack.materials.Material(int(i)) for i in ids.ravel()], ids.shape)
 
-    result = electron_range([50.0, 100.0], material=materials, cartesian_product=True)
+    result = electron_range([50.0, 100.0], PROTON, material=materials, cartesian_product=True)
 
     assert result.shape == (2, 2, 3)
-    np.testing.assert_array_equal(result, electron_range([50.0, 100.0], material=ids, cartesian_product=True))
+    np.testing.assert_array_equal(result, electron_range([50.0, 100.0], PROTON, material=ids, cartesian_product=True))
 
 
 def test_2d_particles_match_scalar_calls():
@@ -89,9 +90,9 @@ def test_0d_object_and_string_arrays_act_as_scalars(cartesian_product):
 
 
 def test_integer_2d_electron_range_models_are_accepted():
-    result = electron_range(100.0, model=np.array([[7, 7]]), cartesian_product=True)
+    result = electron_range(100.0, PROTON, model=np.array([[7, 7]]), cartesian_product=True)
 
-    np.testing.assert_allclose(result, [[electron_range(100.0, model=7)] * 2])
+    np.testing.assert_allclose(result, [[electron_range(100.0, PROTON, model=7)] * 2])
 
 
 @pytest.mark.parametrize(
@@ -129,7 +130,13 @@ def test_nested_lists_are_rejected(name, value, cartesian_product):
 @pytest.mark.parametrize("cartesian_product", [False, True])
 def test_nested_model_lists_are_rejected(cartesian_product):
     with pytest.raises(TypeError, match="model: nested lists are not supported"):
-        electron_range(100.0, model=[["tabata", "geiss"]], cartesian_product=cartesian_product)
+        electron_range(100.0, PROTON, model=[["tabata", "geiss"]], cartesian_product=cartesian_product)
+
+
+@pytest.mark.parametrize("cartesian_product", [False, True])
+def test_track_width_nested_model_lists_are_rejected(cartesian_product):
+    with pytest.raises(TypeError, match="model: nested lists are not supported"):
+        track_width(100.0, PROTON, model=[["tabata", "geiss"]], cartesian_product=cartesian_product)
 
 
 def test_invalid_element_of_2d_array_names_argument():
