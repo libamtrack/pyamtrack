@@ -36,10 +36,12 @@ NB_MODULE(stopping, m) {
   m.def("get_models", &get_models, "Returns list of available electron range models");
   m.def("model", &get_model_id, nb::arg("name"), "Returns model ID for given model name");
 
-  m.def("electron_range", &electron_range, nb::arg("energy_MeV"), nb::arg("material") = 1, nb::arg("model") = "tabata",
-        nb::arg("cartesian_product") = false,
+  m.def("electron_range", &electron_range, nb::arg("energy_MeV"), nb::arg("particle"), nb::arg("material") = 1,
+        nb::arg("model") = "tabata", nb::arg("cartesian_product") = false,
         R"pbdoc(
         Calculate electron range in meters using various models.
+
+        Wraps AT_max_electron_range_m from libamtrack.
 
         This function calculates the maximum electron range in a material using different theoretical
         or empirical models. The range represents the maximum distance that electrons can travel
@@ -48,7 +50,13 @@ NB_MODULE(stopping, m) {
         Parameters
         ----------
         energy_MeV : float or array_like
-            The electron energy in MeV. Can be a single value, a NumPy array, or a Python list.
+            Total kinetic energy in MeV. Can be a single value, a NumPy array, or a Python list.
+            Must be non-negative and finite. The corresponding energy in MeV/u (obtained by
+            dividing by the particle's atomic weight) is used internally for the electron-range models.
+        particle : Ion, list[Ion], or NumPy object array of Ion
+            A pyamtrack.particles.ions.Ion object or a sequence of ions.
+            Boolean values and integer particle numbers are not accepted.
+            Elementary particles (neutron, electron) are not supported.
         material : int, Material, list[int | Material] or numpy array with int as dtype, optional
             Either a material ID as integer or a Material object. Boolean values are not accepted.
             Defaults to 1 (Liquid water).
@@ -76,7 +84,8 @@ NB_MODULE(stopping, m) {
         Raises
         ------
         TypeError
-            If material argument is neither an integer, Material, supported list, or integer NumPy array, is a bool,
+            If particle is not an Ion or a sequence of Ions, if material argument is neither an integer, Material,
+            supported list, or integer NumPy array, is a bool,
             or if model argument is neither a string, integer, ElectronRangeModel,
             list, or integer NumPy array.
         ValueError
@@ -104,7 +113,7 @@ NB_MODULE(stopping, m) {
             Any material ID returned by pyamtrack.materials.get_ids(), or a
             pyamtrack.materials.Material object. Boolean values are not accepted.
             Default: 1 (liquid water).
-        source : str, int, or StoppingPowerSource, optional
+        source : str, int, StoppingPowerSource, or a sequence of them, optional
             Stopping-power data source:
               - "default" : PSTAR when tabulated data cover the material and
                             energy (IDs 1-9), otherwise Bethe (case-insensitive).
@@ -122,7 +131,8 @@ NB_MODULE(stopping, m) {
             If False, compute elementwise. Default: False.
         allow_bethe_fallback : bool, optional
             If True, allow fallback to the Bethe formula when the requested source has no data for the material.
-            If False, all elements must resolve to only tabular data. Default: False.
+            If False, Bethe fallback raises ValueError. Explicitly requesting
+            "bethe" is not a fallback and is always allowed. Default: False.
         full_output : bool, optional
             If True, return ``(values, source_ids)``. The source IDs are the
             resolved libamtrack sources: Bethe=1, PSTAR=2, and ICRU=3.
@@ -141,7 +151,7 @@ NB_MODULE(stopping, m) {
         ValueError
             If energy_MeV is <= 0, source is not a recognized string, integer ID,
             or enum value, a material or particle ID is invalid, Bethe fallback is
-            disabled for the resolved source, the requested source has no data for
+            needed but disabled, the requested source has no data for
             the material, or energy_MeV is outside the selected source's
             tabulated range.
       )pbdoc");
@@ -168,7 +178,7 @@ NB_MODULE(stopping, m) {
             Any material ID returned by pyamtrack.materials.get_ids(), or a
             pyamtrack.materials.Material object. Boolean values are not accepted.
             Default: 1 (liquid water).
-        source : str, int, or StoppingPowerSource, optional
+        source : str, int, StoppingPowerSource, or a sequence of them, optional
             Stopping-power data source:
               - "default" : PSTAR when tabulated data cover the material and
                             energy (IDs 1-9), otherwise Bethe (case-insensitive).
@@ -187,7 +197,8 @@ NB_MODULE(stopping, m) {
         allow_bethe_fallback : bool, optional
             If True, allow fallback to the Bethe formula when the resolved source
             has no tabular data for the material or energy.
-            If False, Bethe fallback raises ValueError. Default: False.
+            If False, Bethe fallback raises ValueError. Explicitly requesting
+            "bethe" is not a fallback and is always allowed. Default: False.
         full_output : bool, optional
             If True, return ``(values, source_ids)``. The source IDs are the
             resolved libamtrack sources: Bethe=1, PSTAR=2, and ICRU=3.
@@ -207,7 +218,7 @@ NB_MODULE(stopping, m) {
         ValueError
             If energy_MeV is <= 0, source is not a recognized string, integer ID,
             or enum value, a material or particle ID is invalid, Bethe fallback is
-            disabled for the resolved source, the requested source has no data for
+            needed but disabled, the requested source has no data for
             the material, or energy_MeV is outside the selected source's
             tabulated range.
         )pbdoc");

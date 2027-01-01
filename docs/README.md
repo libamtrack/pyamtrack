@@ -142,8 +142,8 @@ Then:
 
 ```python
 >>> import pyamtrack
->>> pyamtrack.stopping.electron_range(120)
-0.0006700734300203331
+>>> pyamtrack.stopping.electron_range(120, particle=pyamtrack.particles.proton)
+0.0006614768757910998
 >>> pyamtrack.__version__
 '0.14.1'
 >>>

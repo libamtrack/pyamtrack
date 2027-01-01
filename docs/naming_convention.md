@@ -55,9 +55,14 @@ arguments are evaluated elementwise; sequence lengths must match.
 
 Set `cartesian_product=True` on the three multi-argument calculation
 functions to evaluate every combination of sequence values. The result is a
-NumPy array whose dimensions follow the iterable arguments. The
-`averaging` argument of `let_wilkens` is a single convention selector, not an
-independent product dimension.
+NumPy array whose shape is the shapes of the iterable arguments joined in
+argument order; scalars add no dimension. This applies to every argument,
+including selectors such as `averaging` in `let_wilkens`. The element type does
+not matter: arrays of names, enum values, `Material` or `Ion` objects keep their
+shape just like arrays of integer IDs.
+
+Lists are flat sequences. Nested lists raise `TypeError`; use a NumPy array for
+multidimensional input.
 
 NumPy inputs must be compatible with the wrapper:
 
@@ -103,7 +108,7 @@ arguments exposed through nanobind.
 
 - `get_models()`
 - `model(name)`
-- `electron_range(energy_MeV, material=1, model="tabata",
+- `electron_range(energy_MeV, particle, material=1, model="tabata",
   cartesian_product=False)`
 - `ElectronRangeModel` — enum of the electron-range models accepted by
   `electron_range`
@@ -115,6 +120,40 @@ arguments exposed through nanobind.
   cartesian_product=False)`
 - `let_wilkens(depth_cm, energy_MeV, energy_spread_fraction=0.01,
   material=1, averaging="dose", cartesian_product=False)`
+
+### `pyamtrack.track`
+
+The two functions from the libamtrack porting-status documentation are
+bound, plus one function per libamtrack radial dose model:
+
+- `track_width(energy_MeV, particle, material=1, model="tabata",
+  cartesian_product=False)` — maximum delta-electron range in meters;
+  the same quantity as `stopping.electron_range`.
+- `radial_dose_katz_point(radius_m, energy_MeV_u, particle, material=1,
+  r_min_m=1e-10, d_min_Gy=1e-10, electron_range_model=None,
+  stopping_power_source="default", cartesian_product=False,
+  allow_bethe_fallback=False)`,
+  `radial_dose_katz_site(...)`, `radial_dose_katz_extended_target(...)`,
+  `radial_dose_cucinotta_point(...)`, `radial_dose_cucinotta_extended_target(...)`, and
+  `radial_dose_geiss(...)` — one function per libamtrack RDD model, each
+  taking only its own model parameters (`r_min_m`, `a0_m`, `d_min_Gy` as
+  applicable, with the libamtrack defaults as literal default values).
+- `radial_dose(radius_m, energy_MeV_u, particle, *, material=1,
+  model=RadialDoseModel.KATZ_POINT, r_min_m=None, a0_m=None, d_min_Gy=None,
+  inner_radius_m=None, electron_range_model=None,
+  stopping_power_source="default", cartesian_product=False,
+  allow_bethe_fallback=False)` — unified
+  dispatcher over the per-model functions. `model` must be a
+  `RadialDoseModel` value (strings/integers are rejected) and fully
+  determines the target — there is no `target` argument. All arguments
+  after `particle` are keyword-only. With `inner_radius_m` given (only
+  here, not in the per-model functions) it returns the dose averaged
+  over the shell `[inner_radius_m, radius_m]` for `KATZ_POINT`, `GEISS`
+  and `CUCINOTTA_POINT`; other models raise `NotImplementedError`.
+- `RadialDoseModel` — enum of the radial dose models accepted by
+  `radial_dose(model=...)`: `KATZ_POINT`, `GEISS`, `KATZ_SITE`,
+  `CUCINOTTA_POINT`, `KATZ_EXTENDED_TARGET`, `CUCINOTTA_EXTENDED_TARGET`
+  (values are the libamtrack RDD model codes 2–7).
 
 `get_ids`, `get_long_names`, `get_names`, `get_acronyms`, and `get_models`
 take no arguments. `Averaging` is an enum, not a function argument, and its
@@ -163,7 +202,8 @@ lists the currently bound functions or constructors that use the argument.
   possible combination.
 - **Type:** Boolean.
 - **Used by:** `stopping.electron_range`,
-  `proton_models.dose_bortfeld`, and `proton_models.let_wilkens`.
+  `proton_models.dose_bortfeld`, `proton_models.let_wilkens`, and the
+  `track` functions.
 - **Default:** `False`.
 - **Rules:** `False` evaluates values elementwise and broadcasts scalar
   arguments. `True` evaluates the Cartesian product and returns an array
@@ -179,19 +219,36 @@ lists the currently bound functions or constructors that use the argument.
 
 ### `energy_MeV`
 
-- **Meaning:** Initial kinetic energy.
+- **Meaning:** Total kinetic energy.
 - **Type:** Scalar number, Python list, or NumPy array.
-- **Used by:** `stopping.electron_range`,
+- **Used by:** `stopping.electron_range`, `track.track_width`,
   `proton_models.dose_bortfeld`, and `proton_models.let_wilkens`.
-- **Units and validation:** MeV. The proton models require values in
+- **Units and validation:** MeV (total, not per nucleon). `electron_range`
+  and `track_width` convert it to MeV/u internally using the `particle`
+  argument's atomic weight. The proton models require values in
   `[0.1, 10000.0]` MeV.
+
+### `electron_range_model`
+
+- **Meaning:** Delta-electron range model used inside a radial dose
+  distribution.
+- **Type:** A model name from `stopping.get_models()`, a model ID, or a
+  `stopping.ElectronRangeModel` value. Python `bool` values are rejected.
+- **Used by:** the `track` radial dose functions.
+- **Rules:** The Katz RDDs (`radial_dose_katz_point`, `radial_dose_katz_site`,
+  `radial_dose_katz_extended_target`) accept only `"butts_katz"`, `"waligorski"`, and
+  `"edmund"`; other combinations raise `ValueError` instead of returning
+  zero dose. The default is function-specific.
 
 ### `energy_MeV_u`
 
 - **Meaning:** Kinetic energy per nucleon.
 - **Type:** Scalar number, Python list, or NumPy array.
-- **Used by:** `converters.beta_from_energy`.
+- **Used by:** `converters.beta_from_energy` and the `track` radial dose
+  functions.
 - **Units:** MeV/u, where `u` is the atomic mass unit.
+- **Rules (`track`):** Must be finite, in `(0, 1e6)`, and inside the energy
+  range of the selected stopping-power source.
 
 ### `energy_spread_fraction`
 
@@ -239,7 +296,8 @@ lists the currently bound functions or constructors that use the argument.
   supported list/NumPy array of those values. Python `bool` values are not
   accepted as material IDs.
 - **Used by:** `stopping.electron_range`,
-  `proton_models.dose_bortfeld`, and `proton_models.let_wilkens`.
+  `proton_models.dose_bortfeld`, `proton_models.let_wilkens`, and the
+  `track` functions.
 - **Default:** `1` (liquid water).
 - **Rules:** IDs are validated against the material table. A `Material`
   object is converted to its `id` before calculation. Sequences are
@@ -249,16 +307,24 @@ lists the currently bound functions or constructors that use the argument.
 ### `model`
 
 - **Meaning:** Selectable calculation model.
-- **Type:** A case-insensitive model name (`str`), model ID (`int`),
+- **Type:** A model name (`str` — case-insensitive), model ID (`int`),
   `stopping.ElectronRangeModel` enum value, or supported list/NumPy array of
-  model selectors.
-- **Used by:** `stopping.electron_range`.
-- **Default:** `"tabata"` (model ID `7`).
+  model selectors. In `track.radial_dose`, instead, a single
+  `track.RadialDoseModel` enum value (strings/integers are rejected); see the
+  `pyamtrack.track` inventory above.
+- **Used by:** `stopping.electron_range` and `track.track_width` (electron
+  range models), and `track.radial_dose` (`RadialDoseModel`).
+- **Default:** `"tabata"` (model ID `7`) for `stopping.electron_range` and
+  `track.track_width`; `RadialDoseModel.KATZ_POINT` for
+  `track.radial_dose`.
 - **Current names:** `"butts_katz"`, `"waligorski"`, `"geiss"`, `"scholz"`,
-  `"edmund"`, `"tabata"`, and `"scholz_new"`.
+  `"edmund"`, `"tabata"`, and `"scholz_new"` for `stopping.electron_range`
+  and `track.track_width`.
 - **Rules:** Accepted names, IDs, enum values, and defaults are defined by
   each function. Use `model` when the argument selects the implementation or
-  theoretical model used for a calculation.
+  theoretical model used for a calculation. Unknown electron-range model
+  names/IDs raise `ValueError`; values of the wrong type (including `bool`)
+  raise `TypeError`.
 
 ### `name`
 
@@ -269,6 +335,85 @@ lists the currently bound functions or constructors that use the argument.
 - **Rules:** The accepted values depend on the function: stopping-model
   names, material names, or element/isotope/special-particle labels,
   respectively. Do not use `name` for an ID or a free-form description.
+
+### `radius_m`
+
+- **Meaning:** Radial distance from the ion path.
+- **Type:** Scalar number, Python list, or 0-D/1-D NumPy array.
+- **Used by:** the `track` radial dose functions.
+- **Units and validation:** Metres; every value must be finite and
+  non-negative. A sequence forms the last axis of the result. Radii below the
+  model's lower cut-off give zero dose. In `track.radial_dose` with
+  `inner_radius_m` given, `radius_m` is instead the outer shell radius
+  (see `inner_radius_m`).
+
+### `r_min_m`
+
+- **Meaning:** Lower integration limit (minimum radius) of a radial dose
+  distribution model.
+- **Type:** Number in the per-model functions (`None` raises `TypeError`);
+  number or `None` in the unified `track.radial_dose`.
+- **Used by:** `track.radial_dose_katz_point`,
+  `track.radial_dose_cucinotta_point`,
+  `track.radial_dose_katz_extended_target`,
+  `track.radial_dose_cucinotta_extended_target`, and the unified
+  `track.radial_dose`.
+- **Default:** The libamtrack default for the selected function (literal default in the per-model signatures; `None` in the unified `track.radial_dose`).
+- **Units and validation:** Metres; must be positive and finite.
+
+### `a0_m`
+
+- **Meaning:** Core diameter / target size of a radial dose distribution
+  model.
+- **Type:** Number in the per-model functions (`None` raises `TypeError`);
+  number or `None` in the unified `track.radial_dose`.
+- **Used by:** `track.radial_dose_geiss`, `track.radial_dose_katz_site`,
+  `track.radial_dose_katz_extended_target`,
+  `track.radial_dose_cucinotta_extended_target`, and the unified
+  `track.radial_dose`.
+- **Default:** The libamtrack default for the selected function (literal default in the per-model signatures; `None` in the unified `track.radial_dose`).
+- **Units and validation:** Metres; must be positive and finite.
+
+### `d_min_Gy`
+
+- **Meaning:** Lower dose floor of a radial dose distribution model: positive
+  doses below it are raised to `d_min_Gy` (it never lowers a dose to 0).
+- **Type:** Number in the per-model functions (`None` raises `TypeError`);
+  number or `None` in the unified `track.radial_dose`.
+- **Used by:** all `track` radial dose functions except
+  `track.radial_dose_geiss`, and the unified `track.radial_dose`.
+- **Default:** The libamtrack default for the selected function (literal default in the per-model signatures; `None` in the unified `track.radial_dose`).
+- **Units and validation:** Gy; must be non-negative and finite. A computed
+  dose of exactly 0 (e.g. beyond the track width or below `r_min_m`) stays 0
+  and is not raised to the floor.
+
+### `inner_radius_m`
+
+- **Meaning:** Inner radius of the shell over which the radial dose is
+  averaged.
+- **Type:** Number or `None` (unified `track.radial_dose` only).
+- **Used by:** the unified `track.radial_dose`.
+- **Default:** `None`.
+- **Rules:** When given, the dose averaged over the shell
+  `[inner_radius_m, radius_m]` is returned instead of the point dose
+  (`radius_m` is then the outer radius); only `KATZ_POINT`, `GEISS` and
+  `CUCINOTTA_POINT` support it — other models raise
+  `NotImplementedError`. `None` (default) selects point dose.
+- **Units and validation:** Metres; must be positive and finite, below every
+  `radius_m` (outer radius), and within the maximum electron range for
+  every configuration; for `KATZ_POINT` and `CUCINOTTA_POINT` it must also
+  be at least `r_min_m`.
+
+### `stopping_power_source`
+
+- **Meaning:** Stopping-power data source for a calculation.
+- **Type:** Case-insensitive `"default"`, `"bethe"`, `"pstar"`, or
+  `"icru"` string, an integer ID (0–3), or a
+  `stopping.StoppingPowerSource` value.
+- **Used by:** the `track` radial dose functions and
+  `converters.dose_from_fluence` / `converters.fluence_from_dose`.
+- **Default:** `"default"` (resolved per configuration; see
+  `allow_bethe_fallback`).
 
 ### `pdg_code`
 
