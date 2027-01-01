@@ -131,7 +131,8 @@ NB_MODULE(stopping, m) {
             If False, compute elementwise. Default: False.
         allow_bethe_fallback : bool, optional
             If True, allow fallback to the Bethe formula when the requested source has no data for the material.
-            If False, all elements must resolve to only tabular data. Default: False.
+            If False, Bethe fallback raises ValueError. Explicitly requesting
+            "bethe" is not a fallback and is always allowed. Default: False.
         full_output : bool, optional
             If True, return ``(values, source_ids)``. The source IDs are the
             resolved libamtrack sources: Bethe=1, PSTAR=2, and ICRU=3.
@@ -150,7 +151,7 @@ NB_MODULE(stopping, m) {
         ValueError
             If energy_MeV is <= 0, source is not a recognized string, integer ID,
             or enum value, a material or particle ID is invalid, Bethe fallback is
-            disabled for the resolved source, the requested source has no data for
+            needed but disabled, the requested source has no data for
             the material, or energy_MeV is outside the selected source's
             tabulated range.
       )pbdoc");
@@ -196,7 +197,8 @@ NB_MODULE(stopping, m) {
         allow_bethe_fallback : bool, optional
             If True, allow fallback to the Bethe formula when the resolved source
             has no tabular data for the material or energy.
-            If False, Bethe fallback raises ValueError. Default: False.
+            If False, Bethe fallback raises ValueError. Explicitly requesting
+            "bethe" is not a fallback and is always allowed. Default: False.
         full_output : bool, optional
             If True, return ``(values, source_ids)``. The source IDs are the
             resolved libamtrack sources: Bethe=1, PSTAR=2, and ICRU=3.
@@ -216,7 +218,7 @@ NB_MODULE(stopping, m) {
         ValueError
             If energy_MeV is <= 0, source is not a recognized string, integer ID,
             or enum value, a material or particle ID is invalid, Bethe fallback is
-            disabled for the resolved source, the requested source has no data for
+            needed but disabled, the requested source has no data for
             the material, or energy_MeV is outside the selected source's
             tabulated range.
         )pbdoc");

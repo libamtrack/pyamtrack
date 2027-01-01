@@ -55,9 +55,14 @@ arguments are evaluated elementwise; sequence lengths must match.
 
 Set `cartesian_product=True` on the three multi-argument calculation
 functions to evaluate every combination of sequence values. The result is a
-NumPy array whose dimensions follow the iterable arguments. The
-`averaging` argument of `let_wilkens` is a single convention selector, not an
-independent product dimension.
+NumPy array whose shape is the shapes of the iterable arguments joined in
+argument order; scalars add no dimension. This applies to every argument,
+including selectors such as `averaging` in `let_wilkens`. The element type does
+not matter: arrays of names, enum values, `Material` or `Ion` objects keep their
+shape just like arrays of integer IDs.
+
+Lists are flat sequences. Nested lists raise `TypeError`; use a NumPy array for
+multidimensional input.
 
 NumPy inputs must be compatible with the wrapper:
 

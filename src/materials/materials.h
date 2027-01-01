@@ -139,7 +139,11 @@ inline void validate_material_scalar(const nb::object& argument, const std::stri
     throw nb::type_error(
         (argument_name + " must be an int (not bool), a Material, or a list / NumPy array of either").c_str());
   } else if (nb::isinstance<nb::int_>(argument) || is_numpy_integer_scalar(argument)) {
-    id = nb::cast<long>(argument);
+    const auto parsed_id = try_cast_id(argument);
+    if (!parsed_id) {
+      throw std::invalid_argument(argument_name + ": invalid material ID: " + nb::str(argument).c_str());
+    }
+    id = *parsed_id;
   } else {
     throw nb::type_error(
         (argument_name + " must be an int, a Material, or a list / NumPy array of either").c_str());
@@ -190,12 +194,18 @@ inline nb::object parse_material_argument(const nb::object& argument) {
     }
     if (is_object_array(argument)) {
       // Object arrays cannot go through the DLPack-based wrappers
-      // downstream; convert elementwise (via tolist) instead.
-      return parse_material_argument(argument.attr("tolist")());
+      // downstream; convert elementwise to an ID array of the same shape.
+      return parse_array_elements(argument, parse_material_argument);
     }
-    // Views such as arr[::2] or transposes are not C-contiguous and are
-    // rejected downstream; materialise a dense copy (no-op if already dense).
-    return nb::module_::import_("numpy").attr("ascontiguousarray")(argument);
+    // Strided views and transposes are made C-contiguous by the wrappers.
+    return argument;
+  }
+
+  if (nb::isinstance<nb::ndarray<>>(argument)) {
+    nb::object converted_argument = as_numpy_array_if_ndarray_like(argument);
+    if (converted_argument.ptr() != argument.ptr()) {
+      return parse_material_argument(converted_argument);
+    }
   }
 
   throw nb::type_error("material must be an integer, Material, list, or NumPy array");

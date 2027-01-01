@@ -147,15 +147,16 @@ double stopping_power_scalar(bool allow_bethe_fallback, bool full_output,
   double energy_MeV = variant_cast<double>(values[0]);
   long particle_no = variant_cast<long>(values[1]);
   long material_no = variant_cast<long>(values[2]);
-  long source = variant_cast<long>(values[3]);
+  const long requested_source = variant_cast<long>(values[3]);
 
   if (!std::isfinite(energy_MeV) || energy_MeV <= 0.0) {
     throw std::invalid_argument("energy_MeV must be > 0 and finite");
   }
 
   const double energy_MeV_u = AT_E_MeV_u_from_E_MeV(energy_MeV, particle_no);
-  source = resolve_stopping_power_source(source, energy_MeV_u, material_no, particle_no);
-  if (source == static_cast<long>(StoppingPowerSource::Bethe) && !allow_bethe_fallback) {
+  long source = resolve_stopping_power_source(requested_source, energy_MeV_u, material_no, particle_no);
+  // Explicitly requested Bethe is not a fallback and is always allowed.
+  if (source == static_cast<long>(StoppingPowerSource::Bethe) && requested_source != source && !allow_bethe_fallback) {
     throw std::invalid_argument("Bethe fallback is not allowed, but the selected source has no tabular data for the material and energy");
   }
   validate_stopping_power_energy(energy_MeV, source, material_no, particle_no);
@@ -189,7 +190,7 @@ nb::object evaluate_stopping_power(const nb::object& energy_MeV, const nb::objec
                                    const nb::object& material, const nb::object& source, bool cartesian_product,
                                    bool allow_bethe_fallback, bool full_output,
                                    StoppingPowerFunction stopping_power_function) {
-  validate_vectorized_argument(energy_MeV, validate_numeric_scalar, "energy_MeV", true);
+  validate_numeric_argument(energy_MeV, "energy_MeV");
   validate_vectorized_argument(particle, validate_particle_scalar, "particle", true);
   validate_vectorized_argument(material, validate_material_scalar, "material", true);
   validate_vectorized_argument(source, validate_stopping_power_source_scalar, "source", true);
